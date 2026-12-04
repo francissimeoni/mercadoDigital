@@ -5,7 +5,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 
 // Navegador instalado y componentes reales. Solo la API es sintética; sin servicios externos.
-const out = path.resolve(import.meta.dirname, '../../artifacts/storefront-confianza')
+const out = path.resolve(import.meta.dirname, '../../artifacts/rango-entrega')
 const profile = path.join(out, 'chrome-financiacion-profile')
 const mapUrl = 'https://www.google.com/maps/embed?pb=!1m18!2m3'
 const { server, url } = await startTransitionPreview({ branding: { direccionComercial: 'Calle de prueba 123, Reconquista, Santa Fe', mapaEmbedUrl: mapUrl } })
@@ -48,7 +48,7 @@ server.on('request', async (req, res) => {
   }
   if (u.pathname.endsWith('/catalogo-config/productos')) return json([{ productoId: 'p1', nombre: 'Cafetera espresso compacta', activo: true, moneda: 'ARS', calculo: { estado: 'LISTO', precioPublicoArs: '128000.25' } }])
   if (u.pathname.endsWith('/productos-propios')) return json([{ id: 'p1', nombre: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', media: [], sku: 'C01', imagenPrincipalUrl: null, activo: true }])
-  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: delivery.condicionesEntrega, plazoEntregaDias: delivery.mostrarPlazoEntrega ? delivery.plazoEntregaDias : null })
+  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: delivery.condicionesEntrega, plazoEntregaDias: delivery.mostrarPlazoEntrega ? delivery.plazoEntregaDias : null, plazoEntregaHastaDias: delivery.mostrarPlazoEntrega ? delivery.plazoEntregaHastaDias ?? null : null })
   return previous(req, res)
 })
 await fs.mkdir(profile, { recursive: true })
@@ -159,12 +159,14 @@ try {
   await noOverflow(); await capture('difusion-390')
   result.casos.push('Difusión con descripción, financiación, envío y enlace limpio; copia idéntica sin mensajes reales')
   await navigate('/mi-tienda?tab=precios&apartado=envios'); await until('Boolean(document.querySelector("#catalogo-condiciones-entrega"))')
-  await change('input[aria-describedby^="delivery-days-help"]', '7')
+  await change('input[aria-describedby^="delivery-days-help"]', '3-5')
   await evaluate('document.querySelector("#catalogo-condiciones-entrega").closest("form").querySelector("button").click()')
   await until('document.body.textContent.includes("Condiciones de entrega guardadas")')
-  assert.equal(deliverySaves, 1); assert.equal(delivery.plazoEntregaDias, 7)
+  assert.equal(deliverySaves, 1); assert.equal(delivery.plazoEntregaDias, 3); assert.equal(delivery.plazoEntregaHastaDias, 5)
   await noOverflow(); await capture('entrega-390')
-  await navigate('/producto/p1'); await until('document.querySelector(".sf-delivery-estimate")?.textContent.includes("7 días")')
+  await navigate('/producto/p1'); await until('document.querySelector(".sf-delivery-estimate")?.textContent.includes("3 a 5 días hábiles")')
+  await noOverflow(); await capture('rango-ficha-390')
+  result.casos.push('Plazo fijo preservado y rango 3-5 guardado en un clic y mostrado como 3 a 5 días hábiles')
   delivery.mostrarPlazoEntrega = false
   await navigate('/catalogo'); await until('Boolean(document.querySelector(".sf-product-card"))')
   await navigate('/producto/p1'); await until('Boolean(document.querySelector(".sf-price"))')

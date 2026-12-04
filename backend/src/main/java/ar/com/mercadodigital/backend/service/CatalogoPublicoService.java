@@ -27,7 +27,7 @@ public class CatalogoPublicoService {
     private final AsesorVentaRepository asesores;
     private final CatalogoPrecioCalculator calculator;
 
-    public record Publicacion(RevendedorProducto producto, BigDecimal precioArs, String condicionesEntrega, Integer plazoEntregaDias) { }
+    public record Publicacion(RevendedorProducto producto, BigDecimal precioArs, String condicionesEntrega, Integer plazoEntregaDias, Integer plazoEntregaHastaDias) { }
 
     public List<Publicacion> listado(UUID tienda) {
         var config = configuraciones.findByRevendedor_Id(tienda).orElse(null);
@@ -36,7 +36,7 @@ public class CatalogoPublicoService {
         return precios.findByProducto_Revendedor_IdOrderByProducto_NombreAsc(tienda).stream()
                 .filter(p -> tienda.equals(p.getProducto().getRevendedor().getId()))
                 .filter(p -> p.getProducto().isActivo())
-                .map(p -> publicacion(tienda, p, cotizacion, condiciones, plazoPublico(config)))
+                .map(p -> publicacion(tienda, p, cotizacion, condiciones, plazoPublico(config), plazoHastaPublico(config)))
                 .filter(p -> p != null).toList();
     }
 
@@ -47,7 +47,7 @@ public class CatalogoPublicoService {
                 .orElseThrow(this::noPublicado);
         var config = configuraciones.findByRevendedor_Id(tienda).orElse(null);
         var result = publicacion(tienda, precio, config == null ? null : config.getCotizacionUsd(),
-                config == null ? null : config.getCondicionesEntrega(), plazoPublico(config));
+                config == null ? null : config.getCondicionesEntrega(), plazoPublico(config), plazoHastaPublico(config));
         if (result == null) throw noPublicado();
         return result;
     }
@@ -70,18 +70,22 @@ public class CatalogoPublicoService {
                 publicacion.precioArs().toPlainString(), publicacion.condicionesEntrega(), host, List.copyOf(contactos));
     }
 
-    private Publicacion publicacion(UUID tienda, CatalogoProductoConfiguracion p, BigDecimal cotizacion, String condiciones, Integer plazo) {
+    private Publicacion publicacion(UUID tienda, CatalogoProductoConfiguracion p, BigDecimal cotizacion, String condiciones, Integer plazo, Integer plazoHasta) {
         var categoria = p.getCategoriaEnvio();
         // Un vínculo ajeno o faltante nunca se convierte en un costo cero.
         BigDecimal costo = categoria != null && tienda.equals(categoria.getRevendedor().getId())
                 ? categoria.getCostoArs() : null;
         var calculo = calculator.calcular(p.getMoneda(), p.getPrecioOriginal(), p.isIncluyeEnvio(), cotizacion, costo);
         return "LISTO".equals(calculo.estado())
-                ? new Publicacion(p.getProducto(), calculo.precioPublicoArs(), condiciones, plazo) : null;
+                ? new Publicacion(p.getProducto(), calculo.precioPublicoArs(), condiciones, plazo, plazoHasta) : null;
     }
 
     private Integer plazoPublico(CatalogoConfiguracion config) {
         return config != null && config.isMostrarPlazoEntrega() ? config.getPlazoEntregaDias() : null;
+    }
+
+    private Integer plazoHastaPublico(CatalogoConfiguracion config) {
+        return config != null && config.isMostrarPlazoEntrega() ? config.getPlazoEntregaHastaDias() : null;
     }
 
     private String telefono(String valor) {

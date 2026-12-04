@@ -11,7 +11,7 @@ export type PrecioCatalogo = {
 export type ConfigCatalogo = {
   cotizacionUsd: DecimalCatalogo | null; condicionesEntrega: string | null; telefonoComercial: string | null
   version: number; modo: "PREPARACION"; pendientes: string[]
-  plazoEntregaDias?: number | null; mostrarPlazoEntrega?: boolean
+  plazoEntregaDias?: number | null; plazoEntregaHastaDias?: number | null; mostrarPlazoEntrega?: boolean
 }
 export type CategoriaEnvioCatalogo = { id: string; nombre: string; costoArs: DecimalCatalogo; version: number }
 export type ProductoCatalogo = {
@@ -33,7 +33,7 @@ export type ProductoCatalogoInput = {
 }
 const base = (id: string) => `/revendedores/${id}/catalogo-config`
 export const getConfigCatalogo = async (id: string) => (await client.get<ConfigCatalogo>(base(id))).data
-export type EntregaInput = { condicionesEntrega: string; plazoEntregaDias: number | null; mostrarPlazoEntrega: boolean; version: number }
+export type EntregaInput = { condicionesEntrega: string; plazoEntregaDias: number | null; plazoEntregaHastaDias: number | null; mostrarPlazoEntrega: boolean; version: number }
 export const saveEntrega = async (id: string, input: EntregaInput) => (await client.put<ConfigCatalogo>(`${base(id)}/entrega`, input)).data
 export const getCategoriasEnvio = async (id: string) => (await client.get<CategoriaEnvioCatalogo[]>(`${base(id)}/categorias`)).data
 export const getProductosCatalogo = async (id: string) => (await client.get<ProductoCatalogo[]>(`${base(id)}/productos`)).data

@@ -1,4 +1,5 @@
 import FinanciacionCard from "../components/FinanciacionCard"
+import { formatPlazoEntrega } from "../utils/plazoEntrega"
 import StorefrontLocation from "../components/StorefrontLocation"
 import ProductShareButton from "../components/ProductShareButton"
 import { MERCADO_PAGO_DISPONIBLE } from "../../config/mercadoPago"
@@ -169,7 +170,7 @@ function ProductDetail() {
               </p>
               {detalle.data.modoCatalogo && <StorefrontFinanciacion host={tenant.host ?? ""} productoId={detalle.data.productoId} precioContadoArs={detalle.data.precioPublicoArs ?? ""} />}
               {detalle.data.modoCatalogo && detalle.data.precioFinalIncluyeEnvio && <span className="sf-shipping-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>¡Envío incluido!</span>}
-              {detalle.data.modoCatalogo && detalle.data.plazoEntregaDias && <p className="sf-delivery-estimate">Entrega estimada: {detalle.data.plazoEntregaDias} {detalle.data.plazoEntregaDias === 1 ? "día hábil" : "días hábiles"}.</p>}
+              {detalle.data.modoCatalogo && detalle.data.plazoEntregaDias && <p className="sf-delivery-estimate">Entrega estimada: {formatPlazoEntrega(detalle.data.plazoEntregaDias, detalle.data.plazoEntregaHastaDias)}.</p>}
               {MERCADO_PAGO_DISPONIBLE && !detalle.data.modoCatalogo && tenant.storefront?.mercadoPagoHabilitado && <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3"><p>Pagá con tarjeta de crédito</p><strong>{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(detalle.data.mejorPrecioFinalEstimado * (1 + (tenant.storefront.mercadoPagoRecargoPorcentaje ?? 0) / 100))}</strong></div>}
             </div>
 

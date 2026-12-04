@@ -129,11 +129,14 @@ public class CatalogoAdminService {
         version(actual == null ? -1 : actual.getVersion(), input.version());
         if (Boolean.TRUE.equals(input.mostrarPlazoEntrega()) && input.plazoEntregaDias() == null)
             throw new BadRequestException("Indicá el plazo en días hábiles para mostrarlo en las publicaciones.");
+        if (input.plazoEntregaHastaDias() != null && (input.plazoEntregaDias() == null || input.plazoEntregaHastaDias() < input.plazoEntregaDias()))
+            throw new BadRequestException("El plazo máximo debe ser igual o mayor al mínimo.");
         var antes = configResponse(actual, sf);
         var nueva = actual == null ? new CatalogoConfiguracion() : actual;
         nueva.setRevendedor(sf.getRevendedor());
         nueva.setCondicionesEntrega(texto(input.condicionesEntrega()));
         nueva.setPlazoEntregaDias(input.plazoEntregaDias());
+        nueva.setPlazoEntregaHastaDias(java.util.Objects.equals(input.plazoEntregaDias(), input.plazoEntregaHastaDias()) ? null : input.plazoEntregaHastaDias());
         nueva.setMostrarPlazoEntrega(Boolean.TRUE.equals(input.mostrarPlazoEntrega()));
         var respuesta = configResponse(configuraciones.saveAndFlush(nueva), sf);
         auditar("CATALOGO_ENTREGA", tienda, tienda, antes, respuesta);
@@ -250,7 +253,7 @@ public class CatalogoAdminService {
         if (c == null || texto(c.getCondicionesEntrega()) == null) pendientes.add("Indicá las condiciones y cobertura de entrega.");
         return new Config(cotizacion(c), c == null ? null : c.getCondicionesEntrega(), sf.getTelefonoComercial(),
                 c == null ? -1 : c.getVersion(), "PREPARACION", List.copyOf(pendientes),
-                c == null ? null : c.getPlazoEntregaDias(), c != null && c.isMostrarPlazoEntrega());
+                c == null ? null : c.getPlazoEntregaDias(), c != null && c.isMostrarPlazoEntrega(), c == null ? null : c.getPlazoEntregaHastaDias());
     }
 
     private Categoria categoriaResponse(CatalogoCategoriaEnvio c) { return new Categoria(c.getId(), c.getNombre(), c.getCostoArs(), c.getVersion()); }

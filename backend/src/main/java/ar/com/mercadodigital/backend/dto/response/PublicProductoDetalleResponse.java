@@ -28,6 +28,7 @@ public class PublicProductoDetalleResponse {
     String precioPublicoArs;
     String condicionesEntrega;
     Integer plazoEntregaDias;
+    Integer plazoEntregaHastaDias;
     String sku;
     boolean precioFinalIncluyeEnvio;
 }

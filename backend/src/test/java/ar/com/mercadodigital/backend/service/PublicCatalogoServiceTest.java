@@ -132,7 +132,7 @@ class PublicCatalogoServiceTest {
         RevendedorProducto producto = productoPropio("Sin categoría comercial");
         when(modoCatalogo.activo(revendedorId)).thenReturn(true);
         when(catalogoIndependiente.listado(revendedorId)).thenReturn(List.of(
-                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("123456.78"), "Coordinar", null)));
+                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("123456.78"), "Coordinar", null, null)));
         var respuesta = publicCatalogoService.getCatalogo(revendedorId).get(0);
         assertEquals("Otros", respuesta.getCategoriaProducto());
         assertEquals("123456.78", respuesta.getPrecioPublicoArs());
@@ -149,7 +149,7 @@ class PublicCatalogoServiceTest {
         producto.setCategoriaProducto(categoria);
         when(modoCatalogo.activo(revendedorId)).thenReturn(true);
         when(catalogoIndependiente.listado(revendedorId)).thenReturn(List.of(
-                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("2500.00"), null, null)));
+                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("2500.00"), null, null, null)));
         assertEquals("Telefonía", publicCatalogoService.getCatalogo(revendedorId).get(0).getCategoriaProducto());
     }
 
@@ -175,8 +175,8 @@ class PublicCatalogoServiceTest {
         when(modoCatalogo.activo(tienda)).thenReturn(true);
         when(financiaciones.findByStorefront_Revendedor_Id(tienda)).thenReturn(java.util.Optional.of(config));
         when(catalogoIndependiente.listado(tienda)).thenReturn(List.of(
-                new CatalogoPublicoService.Publicacion(productoPropio("A"), new BigDecimal("100000.00"), null, null),
-                new CatalogoPublicoService.Publicacion(productoPropio("B"), new BigDecimal("120000.00"), null, null)));
+                new CatalogoPublicoService.Publicacion(productoPropio("A"), new BigDecimal("100000.00"), null, null, null),
+                new CatalogoPublicoService.Publicacion(productoPropio("B"), new BigDecimal("120000.00"), null, null, null)));
         var lista = publicCatalogoService.getCatalogo(tienda);
         assertEquals("21166.67", lista.get(0).getFinanciacionDestacada().valorCuotaArs());
         assertEquals(financiacionCalculator.calcular(new BigDecimal("120000.00"), config).planes().get(0).valorCuotaArs(),
@@ -185,9 +185,19 @@ class PublicCatalogoServiceTest {
         org.mockito.Mockito.verify(catalogoIndependiente, org.mockito.Mockito.never()).detalle(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         plan.setRecargoPorcentaje(new BigDecimal("99999.99"));
         when(catalogoIndependiente.listado(tienda)).thenReturn(List.of(new CatalogoPublicoService.Publicacion(
-                productoPropio("Importe alto"), new BigDecimal("99999999999999999.99"), null, null)));
+                productoPropio("Importe alto"), new BigDecimal("99999999999999999.99"), null, null, null)));
         org.junit.jupiter.api.Assertions.assertNull(publicCatalogoService.getCatalogo(tienda).get(0).getFinanciacionDestacada());
         config.setHabilitada(false);
         org.junit.jupiter.api.Assertions.assertNull(publicCatalogoService.getCatalogo(tienda).get(0).getFinanciacionDestacada());
+    }
+
+    @Test
+    void detallePublicoConservaLosDosExtremosDelPlazoAutorizado() {
+        UUID tienda = UUID.randomUUID(); var producto = productoPropio("Entrega de 3 a 5 días");
+        when(modoCatalogo.activo(tienda)).thenReturn(true);
+        when(catalogoIndependiente.detalle(tienda, producto.getId())).thenReturn(
+                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("1000.00"), "Cobertura local", 3, 5));
+        var detalle = publicCatalogoService.getProductoDetalle(producto.getId(), tienda);
+        assertEquals(3, detalle.getPlazoEntregaDias()); assertEquals(5, detalle.getPlazoEntregaHastaDias());
     }
 }

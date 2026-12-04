@@ -18,6 +18,8 @@ public class CatalogoConfiguracion extends BaseEntity {
     private String condicionesEntrega;
     @Column(name = "plazo_entrega_dias")
     private Integer plazoEntregaDias;
+    @Column(name = "plazo_entrega_hasta_dias")
+    private Integer plazoEntregaHastaDias;
     @Column(name = "mostrar_plazo_entrega", nullable = false)
     private boolean mostrarPlazoEntrega;
     @Version

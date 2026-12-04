@@ -58,24 +58,41 @@ class CatalogoAdminServiceTest {
     }
     @Test void entregaSeGuardaDirectamenteSinAlterarCotizacionNiTelefono() {
         var original = config.getCotizacionUsd();
-        var respuesta = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, true, 0L));
+        var respuesta = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, true, 0L, null));
         assertEquals(5, respuesta.plazoEntregaDias());
         assertTrue(respuesta.mostrarPlazoEntrega());
         assertEquals(original, config.getCotizacionUsd());
         assertEquals("5491112345678", storefront.getTelefonoComercial());
         verifyNoInteractions(precios);
-        assertFalse(service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, false, 0L)).mostrarPlazoEntrega());
+        assertFalse(service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, false, 0L, null)).mostrarPlazoEntrega());
         assertEquals(5, config.getPlazoEntregaDias());
     }
     @Test void entregaExigePlazoAlPublicarYVersionVigente() {
-        assertThrows(BadRequestException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, null, true, 0L)));
-        assertThrows(OperacionEnConflictoException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, 5, true, 9L)));
+        assertThrows(BadRequestException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, null, true, 0L, null)));
+        assertThrows(OperacionEnConflictoException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, 5, true, 9L, null)));
+        verify(configuraciones, never()).saveAndFlush(any());
+    }
+    @Test void entregaAdmiteRangoSePuedeOcultarYVolverAPlazoFijo() {
+        var rango = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 3, true, 0L, 5));
+        assertEquals(3, rango.plazoEntregaDias());
+        assertEquals(5, rango.plazoEntregaHastaDias());
+        var oculto = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 3, false, 0L, 5));
+        assertFalse(oculto.mostrarPlazoEntrega());
+        assertEquals(5, oculto.plazoEntregaHastaDias());
+        var fijo = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, true, 0L, null));
+        assertEquals(5, fijo.plazoEntregaDias());
+        assertNull(fijo.plazoEntregaHastaDias());
+        assertNull(service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, true, 0L, 5)).plazoEntregaHastaDias());
+    }
+    @Test void entregaRechazaRangoInvertidoOExtremoSinInicio() {
+        assertThrows(BadRequestException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, 5, true, 0L, 3)));
+        assertThrows(BadRequestException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, null, false, 0L, 5)));
         verify(configuraciones, never()).saveAndFlush(any());
     }
     @Test void entregaDeOtraTiendaSeRechazaAntesDeLeerConfiguracion() {
         UUID ajena = UUID.randomUUID();
         doThrow(new AccessDeniedException("otra tienda")).when(ownership).validarOwnership(ajena);
-        assertThrows(AccessDeniedException.class, () -> service.guardarEntrega(ajena, new EntregaInput(null, 5, true, 0L)));
+        assertThrows(AccessDeniedException.class, () -> service.guardarEntrega(ajena, new EntregaInput(null, 5, true, 0L, null)));
         verify(configuraciones, never()).findByRevendedor_Id(ajena);
     }
     private ProductoInput confirmado(ProductoInput input) {

@@ -12,8 +12,9 @@ totales financiados ni aproximaciones.
   únicamente una URL HTTPS admitida, permite verificarla y requiere marcar
   “Mostrar públicamente la dirección y ubicación de mi negocio”. Guardar y publicar
   aplica el cambio con un clic.
-- **Precios y condiciones → Envíos:** plazo entero de 1 a 365 días hábiles desde
-  la confirmación de la compra y control “Mostrar plazo en las publicaciones”.
+- **Precios y condiciones → Envíos:** plazo fijo (`5`) o rango (`3 a 5` o `3-5`),
+  entre 1 y 365 días hábiles desde la confirmación de la compra y control
+  “Mostrar plazo en las publicaciones”.
   Guardar cambios aplica exclusivamente entrega: preserva dólar y teléfono.
 
 Ambos permisos empiezan desactivados, incluso para tiendas existentes.
@@ -27,6 +28,12 @@ alineándola con el contrato privado existente. No activa permisos ni cambia
 precios o condiciones guardadas. Los contratos anteriores siguen funcionando;
 las actualizaciones de contenido que no envían los campos nuevos conservan el
 consentimiento vigente.
+
+V61 agrega únicamente el extremo superior opcional del plazo. Los días fijos
+existentes se conservan. Un rango se publica como “Entrega estimada: 3 a 5 días
+hábiles”; un valor único como “Entrega estimada: 5 días hábiles”. Ambos extremos
+se ocultan cuando la publicación del plazo está desactivada. Guardar sigue
+requiriendo un solo clic. No se aceptan rangos invertidos ni fracciones de día.
 
 ## WhatsApp
 
@@ -45,9 +52,9 @@ mensajes automáticamente.
 
 ## Verificación
 
-- Backend: 476 pruebas en 92 suites, sin errores ni fallos. Se ejecutó la suite
-  completa y luego únicamente las suites afectadas por ajustes posteriores.
-- Frontend: 15 pruebas de financiación, mensajes, ubicación y compartir;
+- Backend: la versión inicial pasó 476 pruebas en 92 suites. Para la ampliación
+  de rangos se ejecutaron las suites afectadas de entrega, publicación y contratos.
+- Frontend: 17 pruebas de financiación, mensajes, ubicación, plazos y compartir;
   33 pruebas del catálogo, todas aprobadas.
 - Chrome: componentes reales con API y sesión sintéticas a 1366, 390 y 320 px;
   sin desbordes ni excepciones. Se verificaron teclado, foco, mapa diferido,
@@ -66,7 +73,8 @@ Las capturas, resultados y paquetes se conservan localmente en
 Publicación mediante el servicio `mercado-digital` y un nuevo release del frontend.
 Antes del cambio se verifican checksums de paquetes, estado del VPS e historial
 de Flyway, y se respalda el JAR, el entorno, la referencia del frontend y la base
-completa de MySQL. Solo se incorpora V60; las migraciones ya aplicadas se verifican.
+completa de MySQL. Las migraciones ya aplicadas se verifican antes de incorporar
+la nueva migración aditiva de cada release.
 
 Después se comprueban salud, catálogo, cuota contra ficha, permisos iniciales,
 metadatos, imagen Open Graph y compatibilidad de enlaces anteriores. Se verifica

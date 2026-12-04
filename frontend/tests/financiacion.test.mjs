@@ -24,7 +24,7 @@ before(async () => {
   console.error = (...args) => warnings.push(args.map(String).join(' '))
   await fs.mkdir(path.dirname(target), { recursive: true })
   await build({
-    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection'; export {default as Diffusion} from './src/storefront/dashboard/OwnerDiffusionSection'; export {default as Share} from './src/storefront/components/ProductShareButton'; export {default as Location} from './src/storefront/components/StorefrontLocation'; export {default as CardFinancing} from './src/storefront/components/FinanciacionCard'; export * from './src/storefront/utils/difusion'; export * from './src/storefront/utils/whatsappShare'; export * from './src/storefront/utils/storefrontLocation';`, resolveDir: process.cwd(), loader: 'ts' },
+    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection'; export {default as Diffusion} from './src/storefront/dashboard/OwnerDiffusionSection'; export {default as Share} from './src/storefront/components/ProductShareButton'; export {default as Location} from './src/storefront/components/StorefrontLocation'; export {default as CardFinancing} from './src/storefront/components/FinanciacionCard'; export * from './src/storefront/utils/difusion'; export * from './src/storefront/utils/whatsappShare'; export * from './src/storefront/utils/storefrontLocation'; export * from './src/storefront/utils/plazoEntrega';`, resolveDir: process.cwd(), loader: 'ts' },
     outfile: target, bundle: true, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic',
     plugins: [{ name: 'transport', setup(b) {
       b.onResolve({ filter: /(?:axiosClient|storefrontOwnerClient)$/ }, () => ({ path: 'transport', namespace: 'test' }))
@@ -241,6 +241,33 @@ test('transporte directo conserva emojis astrales, tildes, signos y saltos sin d
   assert.equal(link.searchParams.get('phone'), null)
   assert.throws(() => fixture.enlaceWhatsAppCompartir('Texto \uFFFD'))
   assert.throws(() => fixture.enlaceWhatsAppCompartir('Texto \uD83D'))
+})
+
+test('plazo admite días fijos y rangos con guion o a; respeta singular y rechaza rangos invertidos', () => {
+  for (const text of ['3 a 5', '3-5', ' 3 – 5 ']) assert.deepEqual(fixture.parsePlazoEntrega(text), { plazoEntregaDias: 3, plazoEntregaHastaDias: 5 })
+  assert.deepEqual(fixture.parsePlazoEntrega('5'), { plazoEntregaDias: 5, plazoEntregaHastaDias: null })
+  assert.deepEqual(fixture.parsePlazoEntrega('5 a 5'), { plazoEntregaDias: 5, plazoEntregaHastaDias: null })
+  for (const text of ['5 a 3', '0', '3 a 366', '3.5', '3 a', 'abc']) assert.equal(fixture.parsePlazoEntrega(text), null)
+  assert.equal(fixture.formatPlazoEntrega(3, 5), '3 a 5 días hábiles')
+  assert.equal(fixture.formatPlazoEntrega(5), '5 días hábiles')
+  assert.equal(fixture.formatPlazoEntrega(1), '1 día hábil')
+  assert.equal(fixture.formatPlazoEntrega(null, null), '')
+})
+
+test('plazo carga un rango existente y guarda sus extremos en un clic; permite volver a fijo', async () => {
+  const initial = { condicionesEntrega: 'Cobertura local', plazoEntregaDias: 3, plazoEntregaHastaDias: 5, mostrarPlazoEntrega: true, version: 7, pendientes: [] }
+  handler = async (method, url, data) => ({ ...initial, ...data, version: 8 })
+  await mount(fixture.ConfigEditor, { id: 't1', initial, view: 'delivery', refresh: async () => {}, notify() {} })
+  const input = document.querySelector('input[placeholder="Ej.: 5 o 3 a 5"]')
+  assert.equal(input.value, '3 a 5')
+  await change(input, '3-5'); await click(button('Guardar cambios'))
+  await until(() => calls.length === 1 && !button('Guardando'))
+  assert.equal(calls[0][0], 'put'); assert.equal(calls[0][2].plazoEntregaDias, 3); assert.equal(calls[0][2].plazoEntregaHastaDias, 5)
+  await change(input, '5 a 3'); await click(button('Guardar cambios'))
+  assert.equal(calls.length, 1); assert.equal(input.getAttribute('aria-invalid'), 'true')
+  await change(input, '5'); await click(button('Guardar cambios'))
+  await until(() => calls.length === 2 && !button('Guardando'))
+  assert.equal(calls[1][2].plazoEntregaDias, 5); assert.equal(calls[1][2].plazoEntregaHastaDias, null)
 })
 
 test('mapa seguro acepta iframe oficial sin insertar HTML y se monta únicamente al abrir', async () => {

@@ -34,7 +34,9 @@ class CatalogoAdminControllerTest {
                 .content("{\"plazoEntregaDias\":5,\"mostrarPlazoEntrega\":true,\"version\":0}")).andExpect(status().isForbidden());
         for (String body : List.of("{\"plazoEntregaDias\":0,\"mostrarPlazoEntrega\":true,\"version\":0}",
                 "{\"plazoEntregaDias\":366,\"mostrarPlazoEntrega\":true,\"version\":0}",
-                "{\"plazoEntregaDias\":5,\"version\":0}")) {
+                "{\"plazoEntregaDias\":5,\"version\":0}",
+                "{\"plazoEntregaDias\":3,\"plazoEntregaHastaDias\":366,\"mostrarPlazoEntrega\":true,\"version\":0}",
+                "{\"plazoEntregaDias\":3,\"plazoEntregaHastaDias\":0,\"mostrarPlazoEntrega\":true,\"version\":0}")) {
             mvc.perform(put(path()+"/entrega").header("Authorization", token("REVENDEDOR"))
                     .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
         }

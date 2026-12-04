@@ -24,7 +24,8 @@ public final class CatalogoAdminDto {
             @Size(max = 2000) String condicionesEntrega,
             @Min(1) @Max(365) Integer plazoEntregaDias,
             @NotNull Boolean mostrarPlazoEntrega,
-            @NotNull @Min(-1) Long version) {}
+            @NotNull @Min(-1) Long version,
+            @Min(1) @Max(365) Integer plazoEntregaHastaDias) {}
     public record ProductoInput(
             @NotBlank @Pattern(regexp = "ARS|USD") String moneda,
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 17, fraction = 2) @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal precioOriginal,
@@ -39,7 +40,7 @@ public final class CatalogoAdminDto {
             @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal precioOriginal, Boolean incluyeEnvio, UUID categoriaEnvioId,
             long version, Precio calculo, boolean activo) {}
     public record Config(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal cotizacionUsd, String condicionesEntrega, String telefonoComercial,
-            long version, String modo, List<String> pendientes, Integer plazoEntregaDias, boolean mostrarPlazoEntrega) {}
+            long version, String modo, List<String> pendientes, Integer plazoEntregaDias, boolean mostrarPlazoEntrega, Integer plazoEntregaHastaDias) {}
     public record Categoria(UUID id, String nombre, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal costoArs, long version) {}
     public record Cambio(UUID productoId, String nombre, Precio anterior, Precio propuesto) {}
     public record Impacto(List<Cambio> productos, String token) {}

@@ -19,6 +19,7 @@ export type StorefrontCatalogoItem = {
 
 export type StorefrontProductoDetalle = {
   plazoEntregaDias?: number | null
+  plazoEntregaHastaDias?: number | null
   precioFinalIncluyeEnvio?: boolean
   modoCatalogo?: boolean
   precioPublicoArs?: string
