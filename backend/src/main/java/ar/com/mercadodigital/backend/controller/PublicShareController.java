@@ -36,6 +36,7 @@ import ar.com.mercadodigital.backend.exception.BadRequestException;
 import ar.com.mercadodigital.backend.service.PublicCatalogoService;
 import ar.com.mercadodigital.backend.service.StorefrontService;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
 @Validated
@@ -57,17 +58,23 @@ public class PublicShareController {
     @GetMapping(value = "/producto/{productoCanonicoId}", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> shareProducto(
             @PathVariable UUID productoCanonicoId,
-            @RequestParam @NotBlank String storefrontHost,
+            @RequestParam(required = false) String storefrontHost,
             @RequestParam(required = false) String asesorId,
             @RequestParam(required = false) String asesor,
-            @RequestParam(required = false) String v) {
+            @RequestParam(required = false) String v,
+            HttpServletRequest request) {
+        // El host del enlace resuelve la tienda; el parámetro histórico sigue vigente.
+        storefrontHost = nonBlank(storefrontHost, request == null ? "" : request.getServerName());
         StorefrontResponse storefront = storefrontService.resolverPorHost(storefrontHost);
         PublicProductoDetalleResponse producto = resolveProducto(storefront, productoCanonicoId);
 
         String productUrl = buildProductUrl(storefront.getDominio(), productoCanonicoId, asesorId, asesor);
         String title = nonBlank(producto.getNombrePublico(), "Producto");
         String description = buildDescription(producto);
-        String imageUrl = buildOwnOgImageUrl(storefront.getDominio(), productoCanonicoId, storefrontHost, v);
+        // La versión de la imagen se resuelve aquí; no expone URLs codificadas en el enlace compartido.
+        String imageVersion = StringUtils.hasText(v) ? v : "og3-" + Integer.toUnsignedString(
+                java.util.Objects.hash(producto.getImagenPrincipal(), producto.getImagenes()));
+        String imageUrl = buildOwnOgImageUrl(storefront.getDominio(), productoCanonicoId, storefrontHost, imageVersion);
 
         String html = "<!doctype html><html lang=\"es\"><head>"
                 + "<meta charset=\"utf-8\">"
@@ -230,7 +237,7 @@ public class PublicShareController {
         String precio = producto.getMejorPrecioFinalEstimado() != null ? "$ " + producto.getMejorPrecioFinalEstimado().toPlainString() : "Precio a consultar";
         if (producto.isModoCatalogo()) {
             java.text.NumberFormat ars = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-AR"));
-            return "Precio en pesos argentinos: " + ars.format(producto.getMejorPrecioFinalEstimado())
+            return "Contado o transferencia: " + (producto.getMejorPrecioFinalEstimado() == null ? "Consultar" : ars.format(producto.getMejorPrecioFinalEstimado()))
                     + (StringUtils.hasText(producto.getCondicionesEntrega()) ? " | " + producto.getCondicionesEntrega() : "");
         }
         int demora = producto.getDemoraEstimadaDias() != null ? producto.getDemoraEstimadaDias() : 0;

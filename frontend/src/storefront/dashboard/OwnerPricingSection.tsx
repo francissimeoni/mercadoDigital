@@ -32,6 +32,6 @@ export default function OwnerPricingSection({ id, notify }: { id: string; notify
     }}>{s.label}</button>)}</nav>
     <div hidden={section !== "cotizacion"}><ConfigEditor id={id} initial={config.data} view="currency" refresh={refresh} notify={notify} /></div>
     <div hidden={section !== "envios"} className="space-y-5"><CategoryManager id={id} categories={categories.data} products={products.data} refresh={refresh} notify={notify} /><ConfigEditor id={id} initial={config.data} view="delivery" refresh={refresh} notify={notify} /></div>
-    {(visited.includes("financiacion") || section === "financiacion") && <div hidden={section !== "financiacion"}><OwnerFinanciacionSection id={id} products={products.data} notify={notify} /></div>}
+    {(visited.includes("financiacion") || section === "financiacion") && <div hidden={section !== "financiacion"}><OwnerFinanciacionSection id={id} notify={notify} /></div>}
   </div>
 }

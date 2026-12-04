@@ -1,7 +1,9 @@
 import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { listarProductos, listarCategorias, listarAsesores, type ProductoPropio, type Asesor } from "../api/storefrontOwnerApi"
-import { getStorefrontCatalogo } from "../api/storefrontCatalogoApi"
+import { getStorefrontCatalogo, getStorefrontProductoDetalle } from "../api/storefrontCatalogoApi"
+import { getFinanciacionPublica } from "../api/financiacionApi"
+import { enlaceDifusion, mensajeDifusion } from "../utils/difusion"
 import type { StorefrontCatalogoItem } from "../types/storefrontCatalogo"
 import { formatPrecioArs } from "../utils/catalogoPublico"
 import DiffusionImages from "../components/DiffusionImages"
@@ -21,7 +23,7 @@ function combine(own: ProductoPropio[], published: StorefrontCatalogoItem[]): Sh
     return [{ ...original, imagenPrincipalUrl: photo, precioPublicoArs: p.precioPublicoArs }]
   })
 }
-export default function OwnerDiffusionSection({ id, host, storeName, slogan, notify }: Props) {
+export default function OwnerDiffusionSection({ id, host, storeName, notify }: Props) {
   const [search, setSearch] = useState("")
   const [category, setCategory] = useState("")
   const [advisorId, setAdvisorId] = useState("")
@@ -41,22 +43,24 @@ export default function OwnerDiffusionSection({ id, host, storeName, slogan, not
   const visible = products.filter(p => `${p.nombre} ${p.sku}`.toLocaleLowerCase("es").includes(search.toLocaleLowerCase("es")) && (!category || p.categoriaProductoId === category))
   const pages = Math.max(1, Math.ceil(visible.length / 12)), currentPage = Math.min(page, pages - 1)
   const chosen = selected.flatMap(key => products.find(p => p.id === key) ?? [])
-  const shareUrl = (items: ShareProduct[], contact?: Asesor) => {
-    const product = items.length === 1 ? items[0] : null
-    const url = new URL(product ? `/api/public/share/producto/${product.id}` : "/catalogo", location.origin)
-    url.searchParams.set("storefrontHost", host)
-    if (product) url.searchParams.set("v", `og2-${product.precioPublicoArs.replace(".", "-")}-${product.imagenPrincipalUrl ?? ""}`)
-    else if (items.length) url.searchParams.set("lista", items.map(p => p.id).join(","))
-    if (contact) { url.searchParams.set("asesorId", contact.id); url.searchParams.set("asesor", contact.nombre) }
-    return url.toString()
-  }
-  const message = (items: ShareProduct[], contact?: Asesor) => {
-    if (items.length === 1) return [items[0].nombre, `Precio: ${formatPrecioArs(items[0].precioPublicoArs)} ARS`, slogan, "Consultá y coordiná tu compra por WhatsApp:", shareUrl(items, contact)].filter(Boolean).join("\n")
-    const cents = items.reduce((sum, p) => sum + BigInt(p.precioPublicoArs.replace(".", "")), 0n).toString().padStart(3, "0")
-    return [storeName, ...items.map(p => `${p.nombre} — ${formatPrecioArs(p.precioPublicoArs)}`), `Total: ${formatPrecioArs(cents.slice(0, -2) + "." + cents.slice(-2))} ARS`, contact ? `Te asesora: ${contact.nombre}` : "", shareUrl(items, contact)].filter(Boolean).join("\n")
-  }
+  const detailKey = (items: ShareProduct[]) => ["diffusion-details", host, items.map(p => [p.id, p.precioPublicoArs])]
+  const loadDetails = (items: ShareProduct[], signal?: AbortSignal) => Promise.all(items.map(async item => {
+    const [detail, financiacion] = await Promise.all([
+      getStorefrontProductoDetalle(item.id, { tipo: "REVENDEDOR", revendedorId: id, host }, signal),
+      getFinanciacionPublica(host, item.id, signal),
+    ])
+    if (detail.precioPublicoArs !== item.precioPublicoArs || financiacion.precioContadoArs !== item.precioPublicoArs) {
+      throw new Error("El precio cambió. Actualizá los productos antes de compartir.")
+    }
+    return { ...item, descripcion: detail.descripcion, precioFinalIncluyeEnvio: detail.precioFinalIncluyeEnvio, financiacion }
+  }))
+  const details = useQuery({ queryKey: detailKey(chosen), queryFn: ({ signal }) => loadDetails(chosen, signal),
+    enabled: chosen.length > 0, staleTime: 0, refetchInterval: 60_000, retry: false })
+  const shareUrl = (items: ShareProduct[], contact?: Asesor) => enlaceDifusion(host, items.map(p => p.id), contact?.id)
+  const message = (items: Awaited<ReturnType<typeof loadDetails>>, contact?: Asesor) => mensajeDifusion(items, shareUrl(items, contact), storeName, contact?.nombre)
+  const previewMessage = details.data ? message(details.data, advisor) : ""
   const act = async (kind: "whatsapp" | "message" | "link") => {
-    if (actionLock.current || !chosen.length) return
+    if (actionLock.current || !chosen.length || !details.data || details.isError) return
     actionLock.current = true; setActing(true); setActionError("")
     const popup = kind === "whatsapp" ? window.open("about:blank", "_blank") : null
     if (popup) popup.opener = null
@@ -68,11 +72,17 @@ export default function OwnerDiffusionSection({ id, host, storeName, slogan, not
       if (items.length !== selected.length) throw new Error("Un producto seleccionado ya no está disponible para compartir. Revisá la selección o vaciala.")
       const contact = usableAdvisors(c.data).find(item => item.id === advisorId)
       if (advisorId && !contact) { setAdvisorId(""); throw new Error("El asesor ya no está disponible. Elegí otro contacto antes de compartir.") }
-      if (message(items, contact) !== message(chosen, advisor)) throw new Error("Actualizamos los datos de la selección. Revisá la vista previa y volvé a compartir.")
+      const current = await loadDetails(items)
+      // La vista previa y las tres acciones usan el mismo texto y los mismos importes.
+      const currentMessage = message(current, contact)
+      if (currentMessage !== previewMessage) {
+        await details.refetch()
+        throw new Error("Actualizamos los datos de la selección. Revisá la vista previa y volvé a compartir.")
+      }
       if (kind === "whatsapp") {
         if (!popup) throw new Error("El navegador bloqueó la ventana. Permití abrir WhatsApp o copiá el mensaje.")
-        popup.location.href = `https://wa.me/?text=${encodeURIComponent(message(items, contact))}`
-      } else { await navigator.clipboard.writeText(kind === "link" ? shareUrl(items, contact) : message(items, contact)); notify(kind === "link" ? "Enlace copiado." : "Mensaje copiado.") }
+        popup.location.href = `https://wa.me/?text=${encodeURIComponent(currentMessage)}`
+      } else { await navigator.clipboard.writeText(kind === "link" ? shareUrl(items, contact) : currentMessage); notify(kind === "link" ? "Enlace copiado." : "Mensaje copiado.") }
     } catch (error) { popup?.close(); setActionError(error instanceof Error ? error.message : "No se pudo compartir. Reintentá.") }
     finally { actionLock.current = false; setActing(false) }
   }
@@ -81,7 +91,7 @@ export default function OwnerDiffusionSection({ id, host, storeName, slogan, not
     {queries.some(q => q.isPending) ? <DashboardState>Cargando productos y contactos…</DashboardState> : queries.some(q => q.isError) ? <DashboardState error retry={() => queries.forEach(q => void q.refetch())}>No se pudieron actualizar los datos para compartir.</DashboardState> : <>
       <div className="dashboard-panel diffusion-filters"><label>Buscar por nombre o SKU<input type="search" className={field} value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} /></label><div className="diffusion-desktop-filters">{filters}</div><details className="diffusion-mobile-filters"><summary>Filtros y asesor{category || advisor ? " · activos" : ""}</summary><div className="dashboard-fields">{filters}</div></details></div>
       {selected.length > 0 && <div className="diffusion-mobile-selection"><span>{selected.length} seleccionado{selected.length === 1 ? "" : "s"}</span><button type="button" className="dashboard-link" onClick={() => { const target = document.getElementById("diffusion-preview"); target?.scrollIntoView({ behavior: "smooth", block: "start" }); target?.focus({ preventScroll: true }) }}>Ver mensaje</button></div>}<div className="diffusion-layout"><div className="diffusion-products"><p className="dashboard-help">{visible.length} productos publicados · {selected.length} seleccionados</p><div className="dashboard-panel diffusion-list">{visible.slice(currentPage * 12, (currentPage + 1) * 12).map(p => <label key={p.id} className="diffusion-row"><input type="checkbox" aria-label={`Seleccionar ${p.nombre}`} checked={selected.includes(p.id)} disabled={acting || (!selected.includes(p.id) && selected.length >= 20)} onChange={() => setSelected(ids => ids.includes(p.id) ? ids.filter(key => key !== p.id) : [...ids, p.id])} /><ProductThumbnail src={p.imagenPrincipalUrl} /><span className="diffusion-product-name">{p.nombre}</span><span className="diffusion-price">{formatPrecioArs(p.precioPublicoArs)}</span></label>)}{!visible.length && <p className="dashboard-empty">No hay productos publicados con estos filtros.</p>}</div><Pagination page={currentPage} pages={pages} change={setPage} /><p className="dashboard-help">Máximo 20 productos.</p></div>
-      <aside id="diffusion-preview" tabIndex={-1} className="dashboard-panel diffusion-preview" aria-label="Vista previa para compartir"><div className="dashboard-section-heading"><h2>{!selected.length ? "Vista previa" : chosen.length === 1 ? "Compartir producto" : "Compartir lista"}</h2>{selected.length > 0 && <button type="button" className="dashboard-link" disabled={acting} onClick={() => setSelected([])}>Vaciar</button>}</div>{!selected.length ? <p className="dashboard-empty">Seleccioná productos para compartir.</p> : <><p className="dashboard-help">{selected.length} seleccionado{selected.length === 1 ? "" : "s"}{advisor ? ` · ${advisor.nombre}` : ""}</p><DiffusionImages products={chosen} /><p className="diffusion-message">{message(chosen, advisor)}</p><div className="diffusion-share-actions"><button type="button" className={button} disabled={acting || chosen.length !== selected.length} onClick={() => void act("whatsapp")}>{acting ? "Verificando…" : "Compartir por WhatsApp"}</button><button type="button" className={secondary} disabled={acting} onClick={() => void act("message")}>Copiar mensaje</button><button type="button" className="dashboard-link" disabled={acting} onClick={() => void act("link")}>Copiar enlace</button></div></>}{actionError && <DashboardState error>{actionError}</DashboardState>}</aside></div>
+      <aside id="diffusion-preview" tabIndex={-1} className="dashboard-panel diffusion-preview" aria-label="Vista previa para compartir"><div className="dashboard-section-heading"><h2>{!selected.length ? "Vista previa" : chosen.length === 1 ? "Compartir producto" : "Compartir lista"}</h2>{selected.length > 0 && <button type="button" className="dashboard-link" disabled={acting} onClick={() => setSelected([])}>Vaciar</button>}</div>{!selected.length ? <p className="dashboard-empty">Seleccioná productos para compartir.</p> : <><p className="dashboard-help">{selected.length} seleccionado{selected.length === 1 ? "" : "s"}{advisor ? ` · ${advisor.nombre}` : ""}</p><DiffusionImages products={chosen} />{details.isPending ? <p role="status" className="dashboard-help">Preparando mensaje…</p> : details.isError ? <DashboardState error retry={() => { void published.refetch(); void details.refetch() }}>No se pudieron actualizar las cuotas y el precio del mensaje.</DashboardState> : <p className="diffusion-message">{previewMessage}</p>}<div className="diffusion-share-actions"><button type="button" className={button} disabled={acting || details.isPending || details.isError || chosen.length !== selected.length} onClick={() => void act("whatsapp")}>{acting ? "Verificando…" : "Compartir por WhatsApp"}</button><button type="button" className={secondary} disabled={acting || details.isPending || details.isError} onClick={() => void act("message")}>Copiar mensaje</button><button type="button" className="dashboard-link" disabled={acting || details.isPending || details.isError} onClick={() => void act("link")}>Copiar enlace</button></div></>}{actionError && <DashboardState error>{actionError}</DashboardState>}</aside></div>
     </>}
   </section>
 }

@@ -40,16 +40,21 @@ public class StorefrontFinanciacionService {
     public Config guardar(UUID tienda, Input input) {
         // El mismo bloqueo que dólar/envíos serializa incluso el primer guardado.
         var sf = tienda(tienda, true);
-        var preview = preview(tienda, sf, input);
-        if (!preview.token().equals(input.previewToken())) throw new OperacionEnConflictoException(
-                "Revisá nuevamente la vista previa: los valores o el precio del producto cambiaron.");
-        var entidad = configuraciones.findByStorefront_Id(sf.getId()).orElseGet(StorefrontFinanciacion::new);
         var antes = actual(sf);
+        validarVersion(input, antes);
+        var planes = normalizados(input);
+        // Compatibilidad con formularios anteriores durante el despliegue. El guardado
+        // directo no requiere producto ni calcula importes que no se van a persistir.
+        if (input.previewToken() != null && !input.previewToken().isBlank()
+                && !preview(tienda, sf, input).token().equals(input.previewToken())) {
+            throw new OperacionEnConflictoException("Revisá nuevamente la vista previa: los valores o el precio del producto cambiaron.");
+        }
+        var entidad = configuraciones.findByStorefront_Id(sf.getId()).orElseGet(StorefrontFinanciacion::new);
         entidad.setStorefront(sf);
         entidad.setHabilitada(input.habilitada());
         entidad.setCondiciones(texto(input.condiciones()));
         entidad.getPlanes().clear();
-        for (var plan : normalizados(input)) {
+        for (var plan : planes) {
             var nuevo = new StorefrontFinanciacion.Plan();
             nuevo.setId(plan.id()); nuevo.setNombre(plan.nombre()); nuevo.setCuotas(plan.cuotas());
             nuevo.setRecargoPorcentaje(plan.recargoPorcentaje()); nuevo.setActivo(plan.activo()); nuevo.setDestacado(plan.destacado());
@@ -77,8 +82,7 @@ public class StorefrontFinanciacionService {
 
     private Preview preview(UUID tienda, RevendedorStorefront sf, Input input) {
         var config = actual(sf);
-        if (input.version() == null || config.version() != input.version()) throw new OperacionEnConflictoException(
-                "La financiación cambió en otra sesión. Recargá la configuración antes de guardar.");
+        validarVersion(input, config);
         var planes = normalizados(input);
         var producto = input.productoId() == null ? null : catalogo.detalle(tienda, input.productoId());
         var precio = producto == null ? null : producto.precioArs();
@@ -88,6 +92,11 @@ public class StorefrontFinanciacionService {
                 planes, input.productoId(), precio, calculado));
         return new Preview(input.productoId(), producto == null ? null : producto.producto().getNombre(),
                 precio == null ? null : precio.toPlainString(), calculado, token);
+    }
+
+    private void validarVersion(Input input, Config config) {
+        if (input.version() == null || config.version() != input.version()) throw new OperacionEnConflictoException(
+                "La financiación cambió en otra sesión. Recargá la configuración antes de guardar.");
     }
 
     private List<Plan> normalizados(Input input) {

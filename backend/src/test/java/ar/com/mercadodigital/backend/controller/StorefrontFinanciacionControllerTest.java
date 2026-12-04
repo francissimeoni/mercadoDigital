@@ -36,10 +36,16 @@ class StorefrontFinanciacionControllerTest {
                 "{\"cuotas\":3,\"recargoPorcentaje\":\"1.001\"}",
                 "{\"cuotas\":3,\"recargoPorcentaje\":\"10\",\"nombre\":\"" + "x".repeat(81) + "\"}")) {
             plan = plan.replaceFirst("\\{", "{\"id\":\"" + UUID.randomUUID() + "\",");
-            mvc.perform(post(path + "/vista-previa").header("Authorization", token("REVENDEDOR"))
+            mvc.perform(put(path).header("Authorization", token("REVENDEDOR"))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"version\":-1,\"planes\":[" + plan + "]}"))
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
+    }
+    @Test void permitePutSinProductoNiPreviewToken() throws Exception {
+        mvc.perform(put(path).header("Authorization", token("REVENDEDOR"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"version\":-1,\"habilitada\":true,\"planes\":[]}"))
+                .andExpect(status().isOk());
+        verify(service).guardar(any(), argThat(input -> input.productoId() == null && input.previewToken() == null));
     }
 }

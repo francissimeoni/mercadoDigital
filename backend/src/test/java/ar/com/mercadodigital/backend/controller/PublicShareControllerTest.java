@@ -47,7 +47,7 @@ class PublicShareControllerTest {
         when(publicCatalogoService.getProductoDetalle(producto, tienda)).thenReturn(PublicProductoDetalleResponse.builder()
                 .modoCatalogo(true).mejorPrecioFinalEstimado(new BigDecimal("128000.25"))
                 .nombrePublico("Café <especial>").condicionesEntrega("Coordinar con la tienda.").build());
-        var response = controller.shareProducto(producto, "local.test.invalid", null, null, "og2");
+        var response = controller.shareProducto(producto, "local.test.invalid", null, null, "og2", null);
         assertTrue(response.getBody().contains("128.000,25"));
         assertTrue(response.getBody().contains("Coordinar con la tienda."));
         assertTrue(response.getBody().contains("Café &lt;especial&gt;"));
@@ -79,7 +79,7 @@ class PublicShareControllerTest {
         when(publicCatalogoService.getProductoDetalle(productoId, revendedorId)).thenReturn(producto);
 
         ResponseEntity<String> response = controller.shareProducto(
-                productoId, "megareconquista.com", null, null, "og2");
+                productoId, "megareconquista.com", null, null, "og2", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertTrue(response.getBody().contains("Producto propio"));
@@ -87,5 +87,23 @@ class PublicShareControllerTest {
         assertTrue(response.getBody().contains("&amp;v=og2"));
         assertTrue(response.getBody().contains("/producto/" + productoId));
         verify(publicCatalogoService).getProductoDetalle(productoId, revendedorId);
+    }
+
+    @Test
+    void enlaceSinParametrosResuelveHostYConservaAsesorImagenYDestino() {
+        UUID tienda = UUID.randomUUID(), producto = UUID.randomUUID();
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setServerName("tienda.test.invalid");
+        when(storefrontService.resolverPorHost("tienda.test.invalid")).thenReturn(StorefrontResponse.builder()
+                .revendedorId(tienda).dominio("tienda.test.invalid").build());
+        when(publicCatalogoService.getProductoDetalle(producto, tienda)).thenReturn(PublicProductoDetalleResponse.builder()
+                .modoCatalogo(true).nombrePublico("Cafetera").mejorPrecioFinalEstimado(new BigDecimal("128000.25")).build());
+        var html = controller.shareProducto(producto, null, "asesor-1", null, null, request).getBody();
+        assertTrue(html.contains("og:title\" content=\"Cafetera"));
+        assertTrue(html.contains("Contado o transferencia: "));
+        assertTrue(html.contains("128.000,25"));
+        assertTrue(html.contains("https://tienda.test.invalid/producto/" + producto + "?asesorId=asesor-1"));
+        assertTrue(html.contains("/image?storefrontHost=tienda.test.invalid"));
+        assertTrue(html.contains("window.location.replace"));
     }
 }

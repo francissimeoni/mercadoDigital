@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://tienda.test.invalid/' })
-for (const key of ['window', 'document', 'Element', 'HTMLElement', 'HTMLAnchorElement', 'HTMLInputElement', 'HTMLSelectElement', 'Event', 'MouseEvent', 'BeforeUnloadEvent']) {
+for (const key of ['window', 'document', 'DOMParser', 'Element', 'HTMLElement', 'HTMLAnchorElement', 'HTMLInputElement', 'HTMLSelectElement', 'Event', 'MouseEvent', 'BeforeUnloadEvent']) {
   if (dom.window[key]) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true })
 }
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true })
@@ -24,7 +24,7 @@ before(async () => {
   console.error = (...args) => warnings.push(args.map(String).join(' '))
   await fs.mkdir(path.dirname(target), { recursive: true })
   await build({
-    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection';`, resolveDir: process.cwd(), loader: 'ts' },
+    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection'; export {default as Diffusion} from './src/storefront/dashboard/OwnerDiffusionSection'; export * from './src/storefront/utils/difusion';`, resolveDir: process.cwd(), loader: 'ts' },
     outfile: target, bundle: true, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic',
     plugins: [{ name: 'transport', setup(b) {
       b.onResolve({ filter: /(?:axiosClient|storefrontOwnerClient)$/ }, () => ({ path: 'transport', namespace: 'test' }))
@@ -63,23 +63,25 @@ const publicData = () => ({ precioContadoArs: '100000.00', condiciones: 'Visa y 
   { id: 'b', nombre: 'Mega 3', cuotas: 3, valorCuotaArs: '40000.00', totalFinanciadoArs: '120000.00', cuotaAproximada: false, sinInteres: false },
 ] })
 const publicProps = { host: 'tienda.test.invalid', productoId: 'p1', precioContadoArs: '100000.00' }
-const products = () => [{ productoId: 'p1', nombre: 'Cafetera', activo: true, calculo: { estado: 'LISTO', precioPublicoArs: '100000.00' } }]
-const editorProps = () => ({ id: 't1', initial: { habilitada: true, condiciones: '', version: -1, planes: [] }, products: products(), notify() {}, reload: async () => {} })
+const editorProps = () => ({ id: 't1', initial: { habilitada: true, condiciones: '', version: -1, planes: [] }, notify() {}, reload: async () => {} })
 
-test('cuota destacada y diálogo muestran importes y nombres como texto, sin porcentajes; cierre restaura foco', async () => {
+test('desplegable conserva foco y muestra cuotas y nombres como texto, sin totales ni aproximaciones', async () => {
   handler = async () => publicData()
   await mount(fixture.Public, publicProps)
-  await until(() => button('Ver opciones'))
-  assert.match(document.body.textContent, /3 cuotas de \$ 38.333,33 aprox\./)
+  await until(() => button('Ver más'))
+  assert.match(document.body.textContent, /3 cuotas de \$ 38.333,33/)
   assert.doesNotMatch(document.body.textContent, /%|recargo/i)
   assert.equal(document.querySelector('img'), null)
-  await click(button('Ver opciones'))
-  await until(() => document.querySelector('dialog')?.open)
+  button('Ver más').focus()
+  await click(button('Ver más'))
+  assert.equal(button('Ver menos').getAttribute('aria-expanded'), 'true')
   assert.equal(document.querySelectorAll('.sf-financing-option').length, 2)
-  assert.match(document.querySelector('dialog').textContent, /Total financiado: \$ 115.000,00/)
-  await act(async () => document.querySelector('dialog').dispatchEvent(new dom.window.Event('cancel', { cancelable: true })))
+  assert.doesNotMatch(document.body.textContent, /Total financiado|aprox\.|115.000,00|120.000,00/)
+  await click(button('Ver menos'))
   assert.equal(document.querySelector('dialog'), null)
-  assert.equal(document.activeElement, button('Ver opciones'))
+  assert.equal(document.activeElement, button('Ver más'))
+  assert.equal(button('Ver más').getAttribute('aria-expanded'), 'false')
+  assert.equal(document.querySelector('.sf-financing-collapse').getAttribute('aria-hidden'), 'true')
   assert.equal(document.body.style.overflow, '')
 })
 
@@ -93,43 +95,124 @@ test('sin planes, precio diferente o error no se muestran cuotas ficticias', asy
   }
 })
 
-test('editor permite mismos plazos, un destacado, revisión invalidada al editar y guardado con token', async () => {
-  handler = async (method, url, data) => method === 'post' ? { precioContadoArs: '100000.00', nombreProducto: 'Cafetera', financiacion: publicData(), token: 'revisado' } : { ...data, version: 0 }
+test('un único plan no despliega alternativas y su nombre genérico no se repite', async () => {
+  handler = async () => ({ ...publicData(), planes: [{ ...publicData().planes[0], nombre: '3 Cuotas' }] })
+  await mount(fixture.Public, publicProps)
+  await until(() => document.querySelector('.sf-financing-summary'))
+  assert.equal(button('Ver más'), undefined)
+  assert.equal(document.querySelector('.sf-financing-name'), null)
+  assert.match(document.body.textContent, /3 cuotas de \$ 38.333,33/)
+})
+
+test('errores junto al campo y conflictos conservan el borrador', async () => {
+  handler = async () => { throw new Error('La financiación cambió en otra sesión. Recargá la configuración.') }
+  await mount(fixture.Editor, editorProps())
+  await click(button('Agregar plan')); await click(button('Guardar cambios'))
+  assert.equal(calls.length, 0)
+  assert.equal(document.querySelectorAll('[aria-invalid=true]').length, 2)
+  await change(document.querySelector('.financing-plan input'), 'Zeta')
+  await change(document.querySelector('input[type=number]'), '6')
+  await change(document.querySelector('input[inputmode=decimal]'), '20')
+  await click(button('Guardar cambios'))
+  await until(() => document.body.textContent.includes('otra sesión'))
+  assert.equal(document.querySelector('.financing-plan input').value, 'Zeta')
+  assert.equal(document.querySelector('input[type=number]').value, '6')
+})
+
+test('mensaje limpia HTML y emojis, separa bloques y reutiliza cuotas exactas; URL limpia y aislada', () => {
+  const product = { nombre: '🔥 *Cafetera* ⚡', descripcion: '<p>Espresso &amp; vapor.</p><script>malicioso()</script>', precioPublicoArs: '100000.00', precioFinalIncluyeEnvio: true,
+    financiacion: { ...publicData(), planes: [{ ...publicData().planes[0], nombre: 'Zeta' }, { ...publicData().planes[1], nombre: '3 Cuotas' }] } }
+  const url = fixture.enlaceDifusion('tienda.test.invalid', ['p1'])
+  assert.equal(url, 'https://tienda.test.invalid/api/public/share/producto/p1')
+  const text = fixture.mensajeDifusion([product], url)
+  assert.equal(text, '*Cafetera*\n\nEspresso & vapor.\n\nContado o transferencia: *$ 100.000,00*\n\n💳 Financiación disponible:\nZeta · 3 cuotas de $ 38.333,33\n3 cuotas de $ 40.000,00\n\n🚚 ¡Envío incluido!\n\nEscribinos y coordinamos tu compra.\n\n' + url)
+  assert.doesNotMatch(text, /aprox|Total|%|recargo|<|malicioso/)
+  assert.equal(new URL(fixture.enlaceDifusion('otra.test.invalid', ['p1'], 'a1')).searchParams.get('asesorId'), 'a1')
+})
+
+test('mensaje omite bloques vacíos y financiación calculada sobre otro precio; descripción limitada', () => {
+  const url = fixture.enlaceDifusion('tienda.test.invalid', ['p1', 'p2'])
+  const text = fixture.mensajeDifusion([{ nombre: 'Producto', descripcion: null, precioPublicoArs: '50.00', financiacion: publicData() }], url)
+  assert.equal(text, '*Producto*\n\nContado o transferencia: *$ 50,00*\n\nEscribinos y coordinamos tu compra.\n\n' + url)
+  assert.ok(fixture.descripcionDifusion('Palabra '.repeat(100)).length <= 160)
+  assert.equal(new URL(url).searchParams.get('lista'), 'p1,p2')
+})
+
+test('difusión muestra y copia el mismo mensaje; nuevas cuotas se actualizan y un error impide copiar datos viejos', async () => {
+  let financing = publicData(), copied = '', fail = false
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { copied = value } } })
+  handler = async (method, url) => {
+    if (url.endsWith('/productos-propios')) return [{ id: 'p1', nombre: 'Cafetera', descripcion: 'Anterior', media: [], precioPublicoArs: '100000.00', sku: 'C01' }]
+    if (url.endsWith('/asesores') || url.endsWith('/categorias-producto')) return []
+    if (url.endsWith('/financiacion')) { if (fail) throw new Error('Error temporal'); return financing }
+    if (url.endsWith('/productos/p1')) return { nombrePublico: 'Cafetera', descripcion: 'Espresso con vapor.', precioPublicoArs: '100000.00', precioFinalIncluyeEnvio: true }
+    if (url === '/public/catalogo/tienda') return [{ productoId: 'p1', precioPublicoArs: '100000.00' }]
+    throw new Error('Ruta inesperada: ' + url)
+  }
+  await mount(fixture.Diffusion, { id: 't1', host: 'tienda.test.invalid', storeName: 'Tienda', slogan: 'En cualquier lugar', notify() {} })
+  await until(() => document.querySelector('.diffusion-row input'))
+  await click(document.querySelector('.diffusion-row input'))
+  await until(() => document.querySelector('.diffusion-message'))
+  const preview = document.querySelector('.diffusion-message').textContent
+  assert.match(preview, /Espresso con vapor\./)
+  assert.match(preview, /38.333,33/)
+  assert.match(preview, /\n\nhttps:\/\/tienda\.test\.invalid\/api\/public\/share\/producto\/p1$/)
+  assert.doesNotMatch(preview, /En cualquier lugar|Total|aprox/)
+  await click(button('Copiar mensaje')); await until(() => copied)
+  assert.equal(copied, preview)
+  financing = { ...financing, planes: [] }
+  await act(async () => { await client.invalidateQueries({ queryKey: ['diffusion-details'] }) })
+  await until(() => !document.querySelector('.diffusion-message').textContent.includes('cuotas'))
+  assert.doesNotMatch(document.querySelector('.diffusion-message').textContent, /cuotas|Financiación disponible/)
+  fail = true
+  await act(async () => { await client.invalidateQueries({ queryKey: ['diffusion-details'] }) })
+  await until(() => document.querySelector('.diffusion-message') === null)
+  assert.equal(document.querySelector('.diffusion-message'), null)
+  assert.equal(button('Copiar mensaje').disabled, true)
+})
+
+test('editor permite mismos plazos y un destacado; un clic guarda sin producto, preview ni token', async () => {
+  handler = async (method, url, data) => ({ ...data, version: 0 })
   await mount(fixture.Editor, editorProps())
   await click(button('Agregar plan')); await click(button('Agregar plan'))
   const rows = document.querySelectorAll('.financing-plan')
   await change(rows[0].querySelector('input'), 'Zeta')
+  for (const row of rows) {
+    await change(row.querySelector('input[type=number]'), '3')
+    await change(row.querySelector('input[inputmode="decimal"]'), '0')
+  }
   await change(rows[0].querySelector('input[inputmode="decimal"]'), '15,25')
-  await click(rows[0].querySelectorAll('input[type=checkbox]')[1])
-  await click(rows[1].querySelectorAll('input[type=checkbox]')[1])
-  assert.equal(rows[0].querySelectorAll('input[type=checkbox]')[1].checked, false)
-  await click(button('Revisar financiación'))
-  await until(() => button('Confirmar y guardar'))
-  const sent = calls.find(c => c[0] === 'post')[2]
+  await click(rows[0].querySelector('input[type=radio]'))
+  await click(rows[1].querySelector('input[type=radio]'))
+  assert.equal(rows[0].querySelector('input[type=radio]').checked, false)
+  await click(button('Guardar cambios'))
+  await until(() => document.body.textContent.includes('Cambios guardados'))
+  const sent = calls.find(c => c[0] === 'put')[2]
   assert.equal(sent.planes[0].recargoPorcentaje, '15.25')
   assert.deepEqual(sent.planes.map(p => p.cuotas), [3, 3])
-  await change(rows[0].querySelector('input'), 'Zeta nueva')
-  assert.ok(button('Revisar financiación'))
-  await click(button('Revisar financiación')); await until(() => button('Confirmar y guardar'))
-  await click(button('Confirmar y guardar')); await until(() => calls.some(c => c[0] === 'put'))
-  assert.equal(calls.find(c => c[0] === 'put')[2].previewToken, 'revisado')
-  assert.equal(calls.find(c => c[0] === 'put')[2].planes[0].nombre, 'Zeta nueva')
+  assert.equal(sent.previewToken, undefined)
+  assert.equal(sent.productoId, undefined)
+  assert.equal(calls.filter(c => c[0] === 'put').length, 1)
+  assert.equal(calls.filter(c => c[0] === 'post').length, 0)
 })
 
-test('desactivar conserva los planes y una respuesta atrasada no valida otro precio', async () => {
-  let resolvePreview
-  handler = async () => new Promise(resolve => { resolvePreview = resolve })
+test('desactivar conserva los planes y bloquea envíos duplicados durante el guardado', async () => {
+  let resolveSave
+  handler = async () => new Promise(resolve => { resolveSave = resolve })
   const props = editorProps()
   props.initial.planes = [{ id: 'a', nombre: 'Zeta', cuotas: 3, recargoPorcentaje: '15.00', activo: true, destacado: true }]
   await mount(fixture.Editor, props)
   await click(document.querySelector('[role=switch]'))
   assert.equal(document.querySelectorAll('.financing-plan').length, 1)
-  await click(button('Revisar financiación'))
-  await until(() => resolvePreview)
-  await render(fixture.Editor, { ...props, products: [{ ...products()[0], calculo: { estado: 'LISTO', precioPublicoArs: '110000.00' } }] })
-  await act(async () => resolvePreview({ precioContadoArs: '100000.00', financiacion: { ...publicData(), planes: [] }, token: 'viejo' }))
-  await until(() => !button('Revisar financiación').disabled)
-  assert.equal(button('Confirmar y guardar'), undefined)
+  await click(button('Guardar cambios'))
+  await until(() => resolveSave)
+  assert.ok(button('Guardando').disabled)
+  await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })))
+  assert.equal(calls.filter(c => c[0] === 'put').length, 1)
+  const sent = calls[0][2]
+  assert.equal(sent.habilitada, false); assert.equal(sent.planes.length, 1)
+  await act(async () => resolveSave({ ...sent, version: 0 }))
+  await until(() => document.body.textContent.includes('Cambios guardados'))
 })
 
 test('apartados de dólar y entrega guardan solo su ámbito usando la versión y campos actuales', async () => {

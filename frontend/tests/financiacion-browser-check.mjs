@@ -5,13 +5,14 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 
 // Navegador instalado y componentes reales. Solo la API es sintética; sin servicios externos.
-const out = path.resolve(import.meta.dirname, '../../artifacts/financiacion-local')
+const out = path.resolve(import.meta.dirname, '../../artifacts/financiacion-compacta')
 const profile = path.join(out, 'chrome-financiacion-profile')
 const { server, url } = await startTransitionPreview()
 const previous = server.listeners('request')[0]
 server.removeAllListeners('request')
 let config = { habilitada: true, condiciones: 'Visa y Mastercard. Cobertura local.', version: 0, planes: [
   { id: '00000000-0000-0000-0000-000000000001', nombre: 'Zeta', cuotas: 6, recargoPorcentaje: '20.00', activo: true, destacado: true },
+  { id: '00000000-0000-0000-0000-000000000002', nombre: '6 Cuotas', cuotas: 6, recargoPorcentaje: '20.00', activo: true, destacado: false },
 ] }
 let failPublic = false, lastSaved
 const publicData = input => ({ precioContadoArs: '128000.25', condiciones: input.condiciones,
@@ -25,13 +26,15 @@ server.on('request', async (req, res) => {
     if (req.method === 'GET') return json(config)
     let raw = ''; for await (const part of req) raw += part
     const input = JSON.parse(raw)
-    if (u.pathname.endsWith('/vista-previa')) return json({ productoId: 'p1', nombreProducto: 'Cafetera espresso compacta', precioContadoArs: '128000.25', financiacion: publicData(input), token: 'revision-local' })
-    assert.equal(input.previewToken, 'revision-local')
+    assert.ok(!u.pathname.endsWith('/vista-previa'), 'No exige vista previa')
+    assert.equal(input.previewToken, undefined)
+    assert.equal(input.productoId, undefined)
     lastSaved = input; config = { habilitada: input.habilitada, condiciones: input.condiciones, version: config.version + 1, planes: input.planes }
     return json(config)
   }
   if (u.pathname.endsWith('/catalogo-config/productos')) return json([{ productoId: 'p1', nombre: 'Cafetera espresso compacta', activo: true, moneda: 'ARS', calculo: { estado: 'LISTO', precioPublicoArs: '128000.25' } }])
-  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: 'Entrega en la zona de cobertura del negocio.' })
+  if (u.pathname.endsWith('/productos-propios')) return json([{ id: 'p1', nombre: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', media: [], sku: 'C01', imagenPrincipalUrl: null, activo: true }])
+  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: 'Entrega en la zona de cobertura del negocio.' })
   return previous(req, res)
 })
 await fs.mkdir(profile, { recursive: true })
@@ -67,24 +70,24 @@ try {
   const navigate = route => cdp('Page.navigate', { url: url + route })
   const capture = async name => { await sleep(100); await fs.writeFile(path.join(out, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })).data, 'base64')) }
   const noOverflow = async () => assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, 'Sin desborde horizontal')
-  await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Page.bringToFront'); await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }); await cdp('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
   for (const width of [1366, 390, 320]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 640 })
     await navigate('/producto/p1'); await until('Boolean(document.querySelector(".sf-financing-link"))')
     assert.equal(await evaluate('document.body.textContent.includes("¡Envío incluido!")'), true)
     assert.equal(await evaluate('/%|recargo/i.test(document.querySelector(".sf-detail-price").textContent)'), false)
     await noOverflow(); await capture('ficha-' + width)
-    await click('Ver opciones'); await until('Boolean(document.querySelector("dialog[open]"))')
-    assert.equal(await evaluate('document.querySelector("dialog").contains(document.activeElement)'), true)
-    for (let i = 0; i < 3; i++) { await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }) }
-    assert.equal(await evaluate('document.querySelector("dialog").contains(document.activeElement)'), true)
-    if (width < 640) assert.equal(await evaluate('Math.abs(document.querySelector("dialog").getBoundingClientRect().bottom-innerHeight)<2'), true)
+    await evaluate('document.querySelector(".sf-financing-link").focus()')
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    await until('document.querySelector(".sf-financing-link").getAttribute("aria-expanded")==="true"')
+    assert.equal(await evaluate('document.activeElement.classList.contains("sf-financing-link")'), true)
+    assert.equal(await evaluate('Boolean(document.querySelector("dialog"))'), false)
+    assert.equal(await evaluate('/aprox|Total financiado|%|recargo/i.test(document.querySelector(".sf-financing").textContent)'), false)
     await noOverflow(); await capture('planes-' + width)
-    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-    await until('!document.querySelector("dialog")')
+    await click('Ver menos'); await until('document.querySelector(".sf-financing-link").getAttribute("aria-expanded")==="false"')
     assert.equal(await evaluate('document.activeElement.classList.contains("sf-financing-link")'), true)
   }
-  result.casos.push('Ficha, chip, detalle, foco, Escape y ausencia de desborde a 1366, 390 y 320 px')
+  result.casos.push('Desplegable sin modal, chip, teclado, foco y ausencia de desborde a 1366, 390 y 320 px')
   await click('Comprar por WhatsApp'); await until('document.body.textContent.includes("Elegí con quién comprar")')
   await evaluate('[...document.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")==="Cerrar selector de contactos").click()')
   result.casos.push('El selector de contactos de WhatsApp sigue disponible')
@@ -97,19 +100,35 @@ try {
   await until('Boolean(document.querySelector(".financing-plan"))')
   await click('Agregar plan'); await change('.financing-plan:last-of-type input', 'Cuotas Mega 6')
   await change('.financing-plan:last-of-type input[type=number]', '6')
+  await change('.financing-plan:last-of-type input[inputmode=decimal]', '20')
   await click('Cotización'); await until('Boolean(document.querySelector("input[aria-label]"))')
   await click('Financiación')
   assert.equal(await evaluate('document.querySelector(".financing-plan:last-of-type input").value'), 'Cuotas Mega 6')
-  await click('Revisar financiación'); await until('document.body.textContent.includes("Confirmar y guardar financiación")')
-  await click('Confirmar y guardar financiación'); await until('document.body.textContent.includes("Financiación guardada")')
-  assert.equal(lastSaved.planes.length, 2); assert.ok(lastSaved.planes.every(p => p.cuotas === 6))
+  await click('Guardar cambios'); await until('document.body.textContent.includes("Cambios guardados")')
+  assert.equal(lastSaved.planes.length, 3); assert.ok(lastSaved.planes.every(p => p.cuotas === 6))
   assert.equal(await evaluate('new URL(location.href).searchParams.get("origen")'), 'prueba')
   await noOverflow(); await capture('dashboard-320')
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1366, height: 1000, deviceScaleFactor: 1, mobile: false }); await capture('dashboard-1366')
+  await navigate('/mi-tienda?tab=difusion'); await until('Boolean(document.querySelector(".diffusion-row input"))')
+  await evaluate('Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.__copied=text}}});document.querySelector(".diffusion-row input").click()')
+  await until('Boolean(document.querySelector(".diffusion-message"))')
+  const message = await evaluate('document.querySelector(".diffusion-message").textContent')
+  assert.ok(message.includes('💳 Financiación disponible:\nZeta · 6 cuotas de $ 25.600,05'))
+  assert.ok(message.endsWith('\n\nhttps://tienda.test.invalid/api/public/share/producto/p1'))
+  assert.ok(!/aprox|Total|storefrontHost=|og2-|%/.test(message))
+  await click('Copiar mensaje'); await until('Boolean(window.__copied)')
+  assert.equal(await evaluate('window.__copied'), message)
+  await noOverflow(); await capture('difusion-1366')
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await noOverflow(); await capture('difusion-390')
+  result.casos.push('Difusión con descripción, financiación, envío y enlace limpio; copia idéntica sin mensajes reales')
+  await navigate('/mi-tienda?tab=precios&apartado=financiacion'); await until('Boolean(document.querySelector(".financing-plan"))')
   await evaluate('document.querySelector("[role=switch]").click()')
-  await click('Revisar financiación'); await until('document.body.textContent.includes("Confirmar y guardar financiación")')
-  await click('Confirmar y guardar financiación'); await until('document.body.textContent.includes("La financiación está oculta")')
-  assert.equal(config.planes.length, 2)
+  await until('!document.querySelector("[role=switch]").checked && document.querySelector(".financing-savebar").textContent.includes("Cambios sin guardar")')
+  const version = config.version
+  await click('Guardar cambios'); await until('document.querySelector(".financing-savebar").textContent.includes("Cambios guardados")')
+  assert.equal(config.version, version + 1)
+  assert.equal(config.planes.length, 3)
   await navigate('/producto/p1'); await until('Boolean(document.querySelector(".sf-price"))'); await sleep(150)
   assert.equal(await evaluate('Boolean(document.querySelector(".sf-financing"))'), false)
   result.casos.push('Crear planes de igual plazo, preservar borrador entre apartados, guardar y desactivar conservando planes')

@@ -81,4 +81,29 @@ class StorefrontFinanciacionServiceTest {
         assertTrue(service.publica(tienda, producto).planes().isEmpty());
         verify(configs).findByStorefront_Id(sf.getId()); verify(catalogo).detalle(tienda, producto);
     }
+    @Test void guardaDirectamenteSinProductoNiTokenInclusoConPrecioCambiado() {
+        when(configs.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        var otro = new Plan(UUID.randomUUID(), "Mega", 3, BigDecimal.ZERO, true, false);
+        var c = service.guardar(tienda, new Input(true, "Visa", -1L, List.of(plan, otro), null, null));
+        assertEquals(2, c.planes().size());
+        assertEquals(new BigDecimal("15.00"), c.planes().get(0).recargoPorcentaje());
+        verify(catalogo, never()).detalle(any(), any());
+        verify(auditoria).save(any());
+    }
+    @Test void guardadoDirectoRechazaVersionAnteriorYMultiplesDestacados() {
+        var existente = new StorefrontFinanciacion(); existente.setVersion(2);
+        when(configs.findByStorefront_Id(sf.getId())).thenReturn(Optional.of(existente));
+        assertThrows(OperacionEnConflictoException.class, () -> service.guardar(tienda,
+                new Input(true, null, 1L, List.of(plan), null, null)));
+        var otro = new Plan(UUID.randomUUID(), "Mega", 3, BigDecimal.ZERO, true, true);
+        assertThrows(BadRequestException.class, () -> service.guardar(tienda,
+                new Input(true, null, 2L, List.of(plan, otro), null, null)));
+        verify(configs, never()).saveAndFlush(any());
+    }
+    @Test void desactivarDirectamenteConservaPlanes() {
+        when(configs.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        var c = service.guardar(tienda, new Input(false, null, -1L, List.of(plan), null, null));
+        assertFalse(c.habilitada()); assertEquals(1, c.planes().size());
+        verify(catalogo, never()).detalle(any(), any());
+    }
 }
