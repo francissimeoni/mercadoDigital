@@ -15,8 +15,11 @@ import ar.com.mercadodigital.backend.dto.response.PublicProductoDetalleResponse;
 import ar.com.mercadodigital.backend.entity.RevendedorProducto;
 import ar.com.mercadodigital.backend.entity.RevendedorProductoMedia;
 import ar.com.mercadodigital.backend.entity.TipoMedia;
+import ar.com.mercadodigital.backend.entity.StorefrontFinanciacion;
+import ar.com.mercadodigital.backend.exception.BadRequestException;
 import ar.com.mercadodigital.backend.exception.ResourceNotFoundException;
 import ar.com.mercadodigital.backend.repository.RevendedorProductoRepository;
+import ar.com.mercadodigital.backend.repository.StorefrontFinanciacionRepository;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -31,11 +34,15 @@ public class PublicCatalogoService {
     private final CatalogoModoService modoCatalogo;
     private final CatalogoPublicoService catalogoIndependiente;
 
+    private final StorefrontFinanciacionRepository financiaciones;
+    private final FinanciacionCalculator financiacionCalculator;
+
     @Transactional(readOnly = true)
     public List<PublicCatalogoItemResponse> getCatalogo(UUID revendedorId) {
         storefrontService.validarRevendedorPublico(revendedorId);
         if (modoCatalogo.activo(revendedorId)) {
-            return catalogoIndependiente.listado(revendedorId).stream().map(this::toCatalogoIndependiente).toList();
+            var financiacion = financiaciones.findByStorefront_Revendedor_Id(revendedorId).orElse(null);
+            return catalogoIndependiente.listado(revendedorId).stream().map(p -> toCatalogoIndependiente(p, financiacion)).toList();
         }
         return productoPropioRepository
                 .findByRevendedor_IdAndActivoTrueAndStockGreaterThanOrderByNombreAsc(revendedorId, 0)
@@ -65,7 +72,7 @@ public class PublicCatalogoService {
                     .precioPublicoArs(publicacion.precioArs().toPlainString()).modoCatalogo(true)
                     // Toda publicación de catálogo válida incluye el envío original o la categoría sumada.
                     .precioFinalIncluyeEnvio(true)
-                    .condicionesEntrega(publicacion.condicionesEntrega()).sku(producto.getSku())
+                    .condicionesEntrega(publicacion.condicionesEntrega()).plazoEntregaDias(publicacion.plazoEntregaDias()).sku(producto.getSku())
                     .imagenPrincipal(resolverImagenPrincipal(producto)).imagenes(resolverImagenes(producto))
                     .origen("PROPIO_REVENDEDOR").promocion(producto.isPromocion()).novedad(producto.isNovedad()).build();
         }
@@ -102,14 +109,26 @@ public class PublicCatalogoService {
                 .build();
     }
 
-    private PublicCatalogoItemResponse toCatalogoIndependiente(CatalogoPublicoService.Publicacion publicacion) {
+    private PublicCatalogoItemResponse toCatalogoIndependiente(CatalogoPublicoService.Publicacion publicacion, StorefrontFinanciacion config) {
         var producto = publicacion.producto();
-        return PublicCatalogoItemResponse.builder().productoId(producto.getId()).nombrePublico(producto.getNombre())
+        var destacado = financiacionDestacada(publicacion.precioArs(), config);
+        return PublicCatalogoItemResponse.builder().financiacionDestacada(destacado).productoId(producto.getId()).nombrePublico(producto.getNombre())
                 .categoriaProducto(producto.getCategoriaProducto() != null
                         ? producto.getCategoriaProducto().getNombre() : "Otros")
                 .mejorPrecioFinalEstimado(publicacion.precioArs()).precioPublicoArs(publicacion.precioArs().toPlainString())
                 .modoCatalogo(true).imagenPrincipal(resolverImagenPrincipal(producto)).origen("PROPIO_REVENDEDOR")
                 .promocion(producto.isPromocion()).novedad(producto.isNovedad()).build();
+    }
+
+    private PublicCatalogoItemResponse.FinanciacionDestacada financiacionDestacada(BigDecimal contado, StorefrontFinanciacion config) {
+        try {
+            var calculo = financiacionCalculator.calcular(contado, config);
+            return calculo.planes().stream().filter(p -> p.id().equals(calculo.destacadoId())).findFirst()
+                    .map(p -> new PublicCatalogoItemResponse.FinanciacionDestacada(p.id(), p.nombre(), p.cuotas(), p.valorCuotaArs())).orElse(null);
+        } catch (BadRequestException ex) {
+            // Un importe financiado fuera de rango no debe ocultar el precio de contado ni el catálogo.
+            return null;
+        }
     }
 
     private PublicProductoDetalleResponse toDetallePropio(RevendedorProducto producto) {

@@ -4,7 +4,7 @@ import http from 'node:http'
 import { build } from 'esbuild'
 
 /** Componentes reales; tenant, sesión y API sintéticos. Nunca inicia Java ni servicios externos. */
-export async function startTransitionPreview() {
+export async function startTransitionPreview({ branding: brandingOverride = {} } = {}) {
   const base = path.resolve(import.meta.dirname, '..')
   const assets = await fs.readdir(path.join(base, 'dist/assets'))
   const css = await fs.readFile(path.join(base, 'dist/assets', assets.find(n => n.endsWith('.css'))))
@@ -31,7 +31,7 @@ export async function startTransitionPreview() {
     const scenario=new URLSearchParams(location.search).get('escenario');
     const provider=scenario==='proveedor'; const mode=!['anterior','proveedor','desactualizado'].includes(scenario);
     const host=provider?'proveedor.test.invalid':scenario==='anterior'?'anterior.test.invalid':'tienda.test.invalid';
-    const branding={transferenciaHabilitada:scenario==='anterior',nombreComercial:'Tienda del Sur',colorPrimario:'#0f5f53',telefonoComercial:'+5491112345678',portadas:[],quienesGaleria:[]};
+    const branding={transferenciaHabilitada:scenario==='anterior',nombreComercial:'Tienda del Sur',colorPrimario:'#0f5f53',telefonoComercial:'+5491112345678',portadas:[],quienesGaleria:[],...${JSON.stringify(brandingOverride)}};
     const storefront={tipoStorefront:provider?'PROVEEDOR':'REVENDEDOR',revendedorId:provider?null:'r1',proveedorId:provider?'prov1':null,modoCatalogo:mode,dominio:host,mercadoPagoHabilitado:!mode,publicada:true};
     const tenant={status:'resolved',isLoading:false,host,revendedorId:storefront.revendedorId,proveedorId:storefront.proveedorId,tipoStorefront:storefront.tipoStorefront,storefront,branding,refresh:async()=>{}};
     const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});

@@ -70,6 +70,11 @@ public class StorefrontService {
         storefront.setEmailComercial(clean(request.getEmailComercial()));
         storefront.setTelefonoComercial(clean(request.getTelefonoComercial()));
         storefront.setDireccionComercial(clean(request.getDireccionComercial()));
+        if (request.getMapaEmbedUrl() != null) storefront.setMapaEmbedUrl(StorefrontUbicacion.normalizarMapa(request.getMapaEmbedUrl()));
+        if (request.getPublicarUbicacion() != null) storefront.setPublicarUbicacion(request.getPublicarUbicacion());
+        if (storefront.isPublicarUbicacion() && !StorefrontUbicacion.publicable(storefront)) {
+            throw new BadRequestException("Completá la dirección comercial y un mapa válido para publicar tu ubicación.");
+        }
         storefront.setInstagramUrl(clean(request.getInstagramUrl()));
         storefront.setFacebookUrl(clean(request.getFacebookUrl()));
         storefront.setTiktokUrl(clean(request.getTiktokUrl()));
@@ -271,7 +276,7 @@ public class StorefrontService {
         RevendedorMercadoPagoService.RevendedorMercadoPagoResolution mercadoPago = this.revendedorMercadoPagoService.resolveForRevendedor(revendedor.getId());
         boolean catalogoActivo = modoCatalogo.activo(revendedor.getId());
         boolean mercadoPagoHabilitado = !catalogoActivo && mercadoPago != null && mercadoPago.readyForCheckout();
-        return StorefrontResponse.builder().tipoStorefront(TipoStorefront.REVENDEDOR).modoCatalogo(catalogoActivo).revendedorId(revendedor.getId()).proveedorId(null).dominio(storefront.getDominioPublico() != null ? storefront.getDominioPublico() : revendedor.getDominio()).nombreComercial(storefront.getNombreComercial()).logoUrl(storefront.getLogoUrl()).faviconUrl(storefront.getFaviconUrl()).colorPrimario(storefront.getColorPrimario()).colorSecundario(storefront.getColorSecundario()).heroTitulo(storefront.getHeroTitulo()).heroSubtitulo(storefront.getHeroSubtitulo()).heroImagenUrl(storefront.getHeroImagenUrl()).portadas(this.readPortadas(storefront.getHeroPortadasJson())).emailComercial(storefront.getEmailComercial()).telefonoComercial(storefront.getTelefonoComercial()).direccionComercial(storefront.getDireccionComercial()).footerTexto(storefront.getFooterTexto()).quienesTitulo(storefront.getQuienesTitulo()).quienesTexto(storefront.getQuienesTexto()).quienesGaleria(this.readGaleria(storefront.getQuienesGaleriaJson())).instagramUrl(storefront.getInstagramUrl()).facebookUrl(storefront.getFacebookUrl()).tiktokUrl(storefront.getTiktokUrl()).youtubeUrl(storefront.getYoutubeUrl()).transferenciaHabilitada(storefront.isTransferenciaHabilitada()).transferenciaAlias(storefront.getTransferenciaAlias()).transferenciaTitular(storefront.getTransferenciaTitular()).mercadoPagoHabilitado(mercadoPagoHabilitado).mercadoPagoRecargoPorcentaje(mercadoPagoHabilitado ? this.pspConfigService.getPspFeeFactor().multiply(BigDecimal.valueOf(100L)) : BigDecimal.ZERO).publicada(storefront.isPublicada()).build();
+        return StorefrontResponse.builder().tipoStorefront(TipoStorefront.REVENDEDOR).modoCatalogo(catalogoActivo).revendedorId(revendedor.getId()).proveedorId(null).dominio(storefront.getDominioPublico() != null ? storefront.getDominioPublico() : revendedor.getDominio()).nombreComercial(storefront.getNombreComercial()).logoUrl(storefront.getLogoUrl()).faviconUrl(storefront.getFaviconUrl()).colorPrimario(storefront.getColorPrimario()).colorSecundario(storefront.getColorSecundario()).heroTitulo(storefront.getHeroTitulo()).heroSubtitulo(storefront.getHeroSubtitulo()).heroImagenUrl(storefront.getHeroImagenUrl()).portadas(this.readPortadas(storefront.getHeroPortadasJson())).emailComercial(storefront.getEmailComercial()).telefonoComercial(storefront.getTelefonoComercial()).direccionComercial(StorefrontUbicacion.publicable(storefront) ? storefront.getDireccionComercial() : null).mapaEmbedUrl(StorefrontUbicacion.publicable(storefront) ? storefront.getMapaEmbedUrl() : null).footerTexto(storefront.getFooterTexto()).quienesTitulo(storefront.getQuienesTitulo()).quienesTexto(storefront.getQuienesTexto()).quienesGaleria(this.readGaleria(storefront.getQuienesGaleriaJson())).instagramUrl(storefront.getInstagramUrl()).facebookUrl(storefront.getFacebookUrl()).tiktokUrl(storefront.getTiktokUrl()).youtubeUrl(storefront.getYoutubeUrl()).transferenciaHabilitada(storefront.isTransferenciaHabilitada()).transferenciaAlias(storefront.getTransferenciaAlias()).transferenciaTitular(storefront.getTransferenciaTitular()).mercadoPagoHabilitado(mercadoPagoHabilitado).mercadoPagoRecargoPorcentaje(mercadoPagoHabilitado ? this.pspConfigService.getPspFeeFactor().multiply(BigDecimal.valueOf(100L)) : BigDecimal.ZERO).publicada(storefront.isPublicada()).build();
     }
 
     private StorefrontResponse toResponseProveedor(RevendedorStorefront storefront) {
@@ -300,6 +305,8 @@ public class StorefrontService {
                 .emailComercial(storefront.getEmailComercial())
                 .telefonoComercial(storefront.getTelefonoComercial())
                 .direccionComercial(storefront.getDireccionComercial())
+                .publicarUbicacion(storefront.isPublicarUbicacion())
+                .mapaEmbedUrl(storefront.getMapaEmbedUrl())
                 .instagramUrl(storefront.getInstagramUrl())
                 .facebookUrl(storefront.getFacebookUrl())
                 .tiktokUrl(storefront.getTiktokUrl())

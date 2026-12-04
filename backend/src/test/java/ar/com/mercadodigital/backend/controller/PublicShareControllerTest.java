@@ -46,10 +46,11 @@ class PublicShareControllerTest {
                 .revendedorId(tienda).dominio("local.test.invalid").build());
         when(publicCatalogoService.getProductoDetalle(producto, tienda)).thenReturn(PublicProductoDetalleResponse.builder()
                 .modoCatalogo(true).mejorPrecioFinalEstimado(new BigDecimal("128000.25"))
-                .nombrePublico("Café <especial>").condicionesEntrega("Coordinar con la tienda.").build());
+                .nombrePublico("Café <especial>").descripcion("Café para tu casa.").condicionesEntrega("Coordinar con la tienda.").build());
         var response = controller.shareProducto(producto, "local.test.invalid", null, null, "og2", null);
         assertTrue(response.getBody().contains("128.000,25"));
-        assertTrue(response.getBody().contains("Coordinar con la tienda."));
+        assertTrue(response.getBody().contains("Café para tu casa."));
+        org.junit.jupiter.api.Assertions.assertFalse(response.getBody().contains("Coordinar con la tienda."));
         assertTrue(response.getBody().contains("Café &lt;especial&gt;"));
         org.junit.jupiter.api.Assertions.assertFalse(response.getBody().contains("Entrega estimada"));
         assertEquals("no-store", response.getHeaders().getCacheControl());

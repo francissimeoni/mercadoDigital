@@ -25,6 +25,8 @@ import ar.com.mercadodigital.backend.repository.RevendedorProductoRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PublicCatalogoServiceTest {
+    @Mock private ar.com.mercadodigital.backend.repository.StorefrontFinanciacionRepository financiaciones;
+    @org.mockito.Spy private FinanciacionCalculator financiacionCalculator = new FinanciacionCalculator();
     @Mock private CatalogoPublicoService catalogoIndependiente;
     @Mock private CatalogoModoService modoCatalogo;
 
@@ -130,7 +132,7 @@ class PublicCatalogoServiceTest {
         RevendedorProducto producto = productoPropio("Sin categoría comercial");
         when(modoCatalogo.activo(revendedorId)).thenReturn(true);
         when(catalogoIndependiente.listado(revendedorId)).thenReturn(List.of(
-                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("123456.78"), "Coordinar")));
+                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("123456.78"), "Coordinar", null)));
         var respuesta = publicCatalogoService.getCatalogo(revendedorId).get(0);
         assertEquals("Otros", respuesta.getCategoriaProducto());
         assertEquals("123456.78", respuesta.getPrecioPublicoArs());
@@ -147,7 +149,7 @@ class PublicCatalogoServiceTest {
         producto.setCategoriaProducto(categoria);
         when(modoCatalogo.activo(revendedorId)).thenReturn(true);
         when(catalogoIndependiente.listado(revendedorId)).thenReturn(List.of(
-                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("2500.00"), null)));
+                new CatalogoPublicoService.Publicacion(producto, new BigDecimal("2500.00"), null, null)));
         assertEquals("Telefonía", publicCatalogoService.getCatalogo(revendedorId).get(0).getCategoriaProducto());
     }
 
@@ -161,5 +163,31 @@ class PublicCatalogoServiceTest {
         propio.setCategoriaPaquete("MEDIANO");
         propio.setActivo(true);
         return propio;
+    }
+
+    @Test
+    void financiacionDelListadoUsaMismoCalculoQueLaFichaSinConsultaPorTarjeta() {
+        var tienda = UUID.randomUUID(); var sf = new ar.com.mercadodigital.backend.entity.RevendedorStorefront();
+        var config = new ar.com.mercadodigital.backend.entity.StorefrontFinanciacion(); config.setStorefront(sf); config.setHabilitada(true);
+        var plan = new ar.com.mercadodigital.backend.entity.StorefrontFinanciacion.Plan(); plan.setId(UUID.randomUUID());
+        plan.setNombre("Cuotas Mega"); plan.setCuotas(6); plan.setRecargoPorcentaje(new BigDecimal("27")); plan.setActivo(true); plan.setDestacado(true);
+        config.getPlanes().add(plan);
+        when(modoCatalogo.activo(tienda)).thenReturn(true);
+        when(financiaciones.findByStorefront_Revendedor_Id(tienda)).thenReturn(java.util.Optional.of(config));
+        when(catalogoIndependiente.listado(tienda)).thenReturn(List.of(
+                new CatalogoPublicoService.Publicacion(productoPropio("A"), new BigDecimal("100000.00"), null, null),
+                new CatalogoPublicoService.Publicacion(productoPropio("B"), new BigDecimal("120000.00"), null, null)));
+        var lista = publicCatalogoService.getCatalogo(tienda);
+        assertEquals("21166.67", lista.get(0).getFinanciacionDestacada().valorCuotaArs());
+        assertEquals(financiacionCalculator.calcular(new BigDecimal("120000.00"), config).planes().get(0).valorCuotaArs(),
+                lista.get(1).getFinanciacionDestacada().valorCuotaArs());
+        verify(financiaciones).findByStorefront_Revendedor_Id(tienda);
+        org.mockito.Mockito.verify(catalogoIndependiente, org.mockito.Mockito.never()).detalle(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        plan.setRecargoPorcentaje(new BigDecimal("99999.99"));
+        when(catalogoIndependiente.listado(tienda)).thenReturn(List.of(new CatalogoPublicoService.Publicacion(
+                productoPropio("Importe alto"), new BigDecimal("99999999999999999.99"), null, null)));
+        org.junit.jupiter.api.Assertions.assertNull(publicCatalogoService.getCatalogo(tienda).get(0).getFinanciacionDestacada());
+        config.setHabilitada(false);
+        org.junit.jupiter.api.Assertions.assertNull(publicCatalogoService.getCatalogo(tienda).get(0).getFinanciacionDestacada());
     }
 }

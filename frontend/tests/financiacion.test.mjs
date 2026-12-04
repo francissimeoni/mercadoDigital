@@ -24,7 +24,7 @@ before(async () => {
   console.error = (...args) => warnings.push(args.map(String).join(' '))
   await fs.mkdir(path.dirname(target), { recursive: true })
   await build({
-    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection'; export {default as Diffusion} from './src/storefront/dashboard/OwnerDiffusionSection'; export * from './src/storefront/utils/difusion';`, resolveDir: process.cwd(), loader: 'ts' },
+    stdin: { contents: `export {default as Public} from './src/storefront/components/StorefrontFinanciacion'; export {FinanciacionEditor as Editor} from './src/storefront/dashboard/OwnerFinanciacionSection'; export {ConfigEditor} from './src/storefront/components/CatalogoAdminSection'; export {default as Diffusion} from './src/storefront/dashboard/OwnerDiffusionSection'; export {default as Share} from './src/storefront/components/ProductShareButton'; export {default as Location} from './src/storefront/components/StorefrontLocation'; export {default as CardFinancing} from './src/storefront/components/FinanciacionCard'; export * from './src/storefront/utils/difusion'; export * from './src/storefront/utils/whatsappShare'; export * from './src/storefront/utils/storefrontLocation';`, resolveDir: process.cwd(), loader: 'ts' },
     outfile: target, bundle: true, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic',
     plugins: [{ name: 'transport', setup(b) {
       b.onResolve({ filter: /(?:axiosClient|storefrontOwnerClient)$/ }, () => ({ path: 'transport', namespace: 'test' }))
@@ -215,17 +215,92 @@ test('desactivar conserva los planes y bloquea envíos duplicados durante el gua
   await until(() => document.body.textContent.includes('Cambios guardados'))
 })
 
-test('apartados de dólar y entrega guardan solo su ámbito usando la versión y campos actuales', async () => {
+test('entrega conserva borrador entre cambios de cotización y guarda con un clic solo su ámbito', async () => {
   const initial = { cotizacionUsd: '1200.123456', condicionesEntrega: 'Original', telefonoComercial: '+5491112345678', version: 0, pendientes: [] }
-  handler = async () => ({ productos: [], token: 'config' })
+  handler = async (method, url, data) => ({ ...initial, ...data, version: 2 })
   const props = { id: 't1', initial, view: 'delivery', refresh: async () => {}, notify() {} }
   await mount(fixture.ConfigEditor, props)
   const textarea = document.querySelector('textarea')
   await act(async () => { Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Mi borrador'); textarea.dispatchEvent(new dom.window.Event('input', { bubbles: true })) })
   await render(fixture.ConfigEditor, { ...props, initial: { ...initial, cotizacionUsd: '1500.123456', version: 1 } })
   assert.equal(textarea.value, 'Mi borrador')
-  await click(button('Revisar cambios')); await until(() => calls.some(c => c[0] === 'post'))
-  assert.equal(calls.find(c => c[0] === 'post')[2].cotizacionUsd, '1500.123456')
-  assert.equal(calls.find(c => c[0] === 'post')[2].condicionesEntrega, 'Mi borrador')
-  assert.equal(calls.find(c => c[0] === 'post')[2].version, 1)
+  await click(button('Guardar cambios')); await until(() => calls.some(c => c[0] === 'put'))
+  assert.equal(calls.filter(c => c[0] === 'post').length, 0)
+  assert.equal(calls[0][1], '/revendedores/t1/catalogo-config/entrega')
+  assert.equal(calls[0][2].cotizacionUsd, undefined)
+  assert.equal(calls[0][2].telefonoComercial, undefined)
+  assert.equal(calls[0][2].condicionesEntrega, 'Mi borrador')
+  assert.equal(calls[0][2].version, 1)
+})
+
+test('transporte directo conserva emojis astrales, tildes, signos y saltos sin doble codificación', () => {
+  const message = '*Artículo café*\n\n💳 Financiación disponible:\n6 cuotas de $ 10.000,00\n\n🚚 ¡Envío incluido!\n\nhttps://tienda.test.invalid/producto/p1?a=1&b=2'
+  const link = new URL(fixture.enlaceWhatsAppCompartir(message))
+  assert.equal(link.origin + link.pathname, 'https://api.whatsapp.com/send')
+  assert.equal(link.searchParams.get('text'), message)
+  assert.equal(link.searchParams.get('phone'), null)
+  assert.throws(() => fixture.enlaceWhatsAppCompartir('Texto \uFFFD'))
+  assert.throws(() => fixture.enlaceWhatsAppCompartir('Texto \uD83D'))
+})
+
+test('mapa seguro acepta iframe oficial sin insertar HTML y se monta únicamente al abrir', async () => {
+  const src = 'https://www.google.com/maps/embed?pb=!1m18!2m3'
+  assert.equal(fixture.mapaInsertable(`<iframe src="${src}" onload="alert(1)"></iframe><script>alert(1)</script>`), src)
+  for (const value of ['https://www.google.com.evil.invalid/maps/embed?pb=x', 'https://maps.app.goo.gl/x', 'javascript:alert(1)', 'https://google.com/maps/search?q=x']) assert.equal(fixture.mapaInsertable(value), null)
+  handler = async () => { throw Error('El mapa no debe consultar nuestra API') }
+  await mount(fixture.Location, { address: 'Reconquista, Santa Fe', mapUrl: src })
+  assert.equal(document.querySelector('iframe'), null)
+  const details = document.querySelector('details')
+  await act(async () => { details.open = true; details.dispatchEvent(new dom.window.Event('toggle')) })
+  assert.equal(document.querySelector('iframe').src, src)
+  assert.match(document.body.textContent, /Reconquista, Santa Fe.*Cómo llegar/s)
+  await act(async () => { details.open = false; details.dispatchEvent(new dom.window.Event('toggle')) })
+  assert.equal(document.querySelector('iframe'), null)
+  await render(fixture.Location, { address: undefined, mapUrl: src })
+  assert.equal(document.querySelector('details'), null)
+  assert.equal(calls.length, 0)
+})
+
+test('tarjeta reutiliza importe y nombre sin consultas, totales, porcentajes ni aproximaciones', async () => {
+  handler = async () => { throw Error('No debe consultar por tarjeta') }
+  await mount(fixture.CardFinancing, { plan: { id: 'a', nombre: '6 Cuotas', cuotas: 6, valorCuotaArs: '228295.20' } })
+  assert.equal(document.body.textContent, '6 cuotas de $ 228.295,20')
+  await render(fixture.CardFinancing, { plan: { id: 'a', nombre: 'Zeta', cuotas: 6, valorCuotaArs: '228295.20' } })
+  assert.match(document.body.textContent, /Zeta/)
+  assert.equal(calls.length, 0)
+  await render(fixture.CardFinancing, {})
+  assert.equal(document.getElementById('root').textContent, '')
+})
+
+test('visitante comparte datos públicos actuales con emojis, URL separada y sin sesión', async () => {
+  const popup = { opener: {}, location: { href: '' }, close() {} }
+  window.open = () => popup
+  handler = async (method, url) => {
+    assert.ok(url.startsWith('/public/'))
+    if (url.endsWith('/financiacion')) return publicData()
+    return { nombrePublico: 'Cafetera', descripcion: 'Espresso y café.', precioPublicoArs: '100000.00', precioFinalIncluyeEnvio: true }
+  }
+  await mount(fixture.Share, { host: 'tienda.test.invalid', productoId: 'p1', revendedorId: 't1' })
+  await click(button('Compartir')); await until(() => popup.location.href)
+  const link = new URL(popup.location.href), message = link.searchParams.get('text')
+  assert.equal(link.origin, 'https://api.whatsapp.com')
+  assert.ok(message.includes('💳') && message.includes('🚚'))
+  assert.match(message, /38\.333,33/)
+  assert.ok(message.endsWith('\n\nhttps://tienda.test.invalid/api/public/share/producto/p1'))
+  assert.match(message, /Consultá disponibilidad/)
+  assert.doesNotMatch(message, /Total|aprox|%/)
+  assert.equal(popup.opener, null)
+  assert.equal(calls.length, 2)
+})
+
+test('compartir rechaza cuotas de otro precio y ofrece copia ante bloqueo de ventanas', async () => {
+  window.open = () => null
+  let price = '999.00'
+  handler = async (method, url) => url.endsWith('/financiacion') ? publicData() : { nombrePublico: 'Cafetera', descripcion: null, precioPublicoArs: price }
+  await mount(fixture.Share, { host: 'tienda.test.invalid', productoId: 'p1', revendedorId: 't1' })
+  await click(button('Compartir')); await until(() => document.body.textContent.includes('precio cambió'))
+  assert.equal(button('Copiar mensaje'), undefined)
+  price = '100000.00'
+  await click(button('Compartir')); await until(() => button('Copiar mensaje'))
+  assert.ok(document.querySelector('textarea').value.includes('100.000,00'))
 })

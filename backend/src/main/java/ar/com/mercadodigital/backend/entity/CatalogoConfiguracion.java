@@ -16,6 +16,10 @@ public class CatalogoConfiguracion extends BaseEntity {
     private BigDecimal cotizacionUsd;
     @Column(name = "condiciones_entrega", length = 2000)
     private String condicionesEntrega;
+    @Column(name = "plazo_entrega_dias")
+    private Integer plazoEntregaDias;
+    @Column(name = "mostrar_plazo_entrega", nullable = false)
+    private boolean mostrarPlazoEntrega;
     @Version
     private long version;
 }

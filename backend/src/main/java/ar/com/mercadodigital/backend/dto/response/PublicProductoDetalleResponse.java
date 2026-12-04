@@ -27,6 +27,7 @@ public class PublicProductoDetalleResponse {
     boolean modoCatalogo;
     String precioPublicoArs;
     String condicionesEntrega;
+    Integer plazoEntregaDias;
     String sku;
     boolean precioFinalIncluyeEnvio;
 }

@@ -238,7 +238,9 @@ public class PublicShareController {
         if (producto.isModoCatalogo()) {
             java.text.NumberFormat ars = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-AR"));
             return "Contado o transferencia: " + (producto.getMejorPrecioFinalEstimado() == null ? "Consultar" : ars.format(producto.getMejorPrecioFinalEstimado()))
-                    + (StringUtils.hasText(producto.getCondicionesEntrega()) ? " | " + producto.getCondicionesEntrega() : "");
+                    + (StringUtils.hasText(producto.getDescripcion()) ? " | " + producto.getDescripcion()
+                        .replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim()
+                        .codePoints().limit(160).collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append) : "");
         }
         int demora = producto.getDemoraEstimadaDias() != null ? producto.getDemoraEstimadaDias() : 0;
         int desde = Math.max(demora - 2, 1);

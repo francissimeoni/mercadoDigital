@@ -1,3 +1,6 @@
+import FinanciacionCard from "../components/FinanciacionCard"
+import StorefrontLocation from "../components/StorefrontLocation"
+import ProductShareButton from "../components/ProductShareButton"
 import { MERCADO_PAGO_DISPONIBLE } from "../../config/mercadoPago"
 import StorefrontFinanciacion from "../components/StorefrontFinanciacion"
 import StorefrontImageDialog from "../components/StorefrontImageDialog"
@@ -166,13 +169,17 @@ function ProductDetail() {
               </p>
               {detalle.data.modoCatalogo && <StorefrontFinanciacion host={tenant.host ?? ""} productoId={detalle.data.productoId} precioContadoArs={detalle.data.precioPublicoArs ?? ""} />}
               {detalle.data.modoCatalogo && detalle.data.precioFinalIncluyeEnvio && <span className="sf-shipping-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>¡Envío incluido!</span>}
+              {detalle.data.modoCatalogo && detalle.data.plazoEntregaDias && <p className="sf-delivery-estimate">Entrega estimada: {detalle.data.plazoEntregaDias} {detalle.data.plazoEntregaDias === 1 ? "día hábil" : "días hábiles"}.</p>}
               {MERCADO_PAGO_DISPONIBLE && !detalle.data.modoCatalogo && tenant.storefront?.mercadoPagoHabilitado && <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3"><p>Pagá con tarjeta de crédito</p><strong>{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(detalle.data.mejorPrecioFinalEstimado * (1 + (tenant.storefront.mercadoPagoRecargoPorcentaje ?? 0) / 100))}</strong></div>}
             </div>
 
             {!detalle.data.modoCatalogo && <div className="grid gap-3">
               <DetailMetric label="Disponibilidad" value={(detalle.data.stockDisponible ?? 0) > 0 ? "En stock" : "Sin stock"} />
             </div>}
-            {detalle.data.modoCatalogo && detalle.data.condicionesEntrega && <details className="sf-delivery"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Condiciones de entrega</span><span className="sf-delivery-more" aria-hidden="true">+</span></summary><p>{detalle.data.condicionesEntrega}</p></details>}
+            {detalle.data.modoCatalogo && detalle.data.condicionesEntrega && <details className="sf-delivery"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Condiciones de entrega</span><span className="sf-delivery-more" aria-hidden="true">+</span></summary><p>{detalle.data.condicionesEntrega}{detalle.data.plazoEntregaDias ? "\nPlazo estimado desde la confirmación de la compra." : ""}</p></details>}
+
+            <StorefrontLocation address={tenant.branding?.direccionComercial} mapUrl={tenant.branding?.mapaEmbedUrl} />
+            {detalle.data.modoCatalogo && tenant.revendedorId && <ProductShareButton host={tenant.host ?? ""} revendedorId={tenant.revendedorId} productoId={detalle.data.productoId} asesorId={new URLSearchParams(location.search).get("asesorId") ?? undefined} />}
 
             {detalle.data.modoCatalogo ? <div className="sf-detail-contact"><span className="sf-mobile-price">{precioCatalogo(detalle.data)}</span><CatalogoContactButton key={`${tenant.host}-${productoCanonicoId}`} productoId={productoCanonicoId} host={tenant.host ?? ""} precioMostrado={detalle.data.precioPublicoArs ?? ""} /></div> : <div className={`grid gap-3 ${whatsappUrl ? "sm:grid-cols-2" : ""}`}>
               <Link
@@ -298,6 +305,7 @@ function RelatedProductsCarousel({ items, accentColor, campaignSearch, returnSta
               <div className="min-w-0">
                 <h3 className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900 group-hover:text-slate-950">{item.nombrePublico}</h3>
                 <p className="mt-2 break-words text-sm font-bold" style={{ color: accentColor }}>{precioCatalogo(item)}</p>
+                {item.modoCatalogo && <FinanciacionCard plan={item.financiacionDestacada} />}
               </div>
             </Link>
           )

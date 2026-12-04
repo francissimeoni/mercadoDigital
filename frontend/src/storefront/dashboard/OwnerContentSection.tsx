@@ -1,4 +1,6 @@
 import { useState } from "react"
+import OwnerLocationFields from "./OwnerLocationFields"
+import { mapaInsertable } from "../utils/storefrontLocation"
 import { useMutation } from "@tanstack/react-query"
 import { getStorefrontContent, updateStorefrontContent, uploadStorefrontImage, probarCorreoStorefront, type StorefrontContent } from "../api/storefrontOwnerApi"
 
@@ -8,12 +10,14 @@ export default function StorefrontContentSection({ id, initial, name, email, ref
   const initialPortadas = initial.portadas?.length ? initial.portadas : initial.heroImagenUrl ? [{ id: null, imagenUrl: initial.heroImagenUrl, titulo: initial.heroTitulo, subtitulo: initial.heroSubtitulo }] : []
   const [form, setForm] = useState<StorefrontContent>({ ...initial, smtpPassword: "", portadas: initialPortadas, quienesGaleria: initial.quienesGaleria ?? [] })
   const [baseline, setBaseline] = useState(() => JSON.stringify(form))
+  const [submitted, setSubmitted] = useState(false)
   useCatalogoDraft(JSON.stringify(form) !== baseline)
   const save = useMutation({ mutationFn: async () => {
-    if (!modoCatalogo) return updateStorefrontContent(id, form)
+    const content = { ...form, publicarUbicacion: form.publicarUbicacion ?? false, mapaEmbedUrl: mapaInsertable(form.mapaEmbedUrl) ?? "" }
+    if (!modoCatalogo) return updateStorefrontContent(id, content)
     // Fields owned by other sections or retired from this UI must retain their current values.
     const latest = await getStorefrontContent(id)
-    return updateStorefrontContent(id, { ...form, telefonoComercial: latest.telefonoComercial,
+    return updateStorefrontContent(id, { ...content, telefonoComercial: latest.telefonoComercial,
       transferenciaHabilitada: latest.transferenciaHabilitada, transferenciaAlias: latest.transferenciaAlias, transferenciaTitular: latest.transferenciaTitular,
       smtpHost: latest.smtpHost, smtpPort: latest.smtpPort, smtpUsername: latest.smtpUsername, smtpAuth: latest.smtpAuth, smtpStartTls: latest.smtpStartTls, smtpPassword: "" })
   }, onSuccess: async (saved) => { setForm({ ...saved, smtpPassword: "", portadas: saved.portadas ?? [], quienesGaleria: saved.quienesGaleria ?? [] }); setBaseline(JSON.stringify({ ...saved, smtpPassword: "", portadas: saved.portadas ?? [], quienesGaleria: saved.quienesGaleria ?? [] })); await refresh(); notify("La página de la tienda quedó actualizada.") } })
@@ -37,7 +41,12 @@ export default function StorefrontContentSection({ id, initial, name, email, ref
     <div><h1 className="text-2xl font-semibold">Mi página</h1></div>
     
     <div className="grid min-w-0 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_280px]">
-    <form onSubmit={(event) => { event.preventDefault(); save.mutate() }} className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <form onSubmit={(event) => {
+      event.preventDefault(); setSubmitted(true)
+      const map = mapaInsertable(form.mapaEmbedUrl)
+      if ((form.mapaEmbedUrl?.trim() && !map) || (form.publicarUbicacion && (!map || !form.direccionComercial?.trim()))) return
+      if (!save.isPending) save.mutate()
+    }} className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         {(upload.isError || uploadBrand.isError || uploadCover.isError) && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{catalogoError(upload.error ?? uploadBrand.error ?? uploadCover.error)}</p>}
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
           <div><h2 className="font-semibold">Identidad de la tienda</h2></div>
@@ -69,8 +78,8 @@ export default function StorefrontContentSection({ id, initial, name, email, ref
           <div className="sm:col-span-2"><h2 className="font-semibold">Datos comerciales públicos</h2></div>
           <label className="text-xs font-semibold text-slate-600">Email comercial<input type="email" className={`${field} mt-1`} placeholder="ventas@mitienda.com" value={form.emailComercial ?? ""} onChange={(event) => setValue("emailComercial", event.target.value)} /></label>
           {modoCatalogo ? <p className="self-end text-sm leading-6 text-slate-600"><a className="font-semibold text-emerald-800 underline" href="/mi-tienda?tab=asesores">Administrar WhatsApp</a></p> : <label className="text-xs font-semibold text-slate-600">WhatsApp / teléfono<input className={`${field} mt-1`} maxLength={80} placeholder="Ej: 549342..." value={form.telefonoComercial ?? ""} onChange={(event) => setValue("telefonoComercial", event.target.value)} /></label>}
-          <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Dirección comercial<input className={`${field} mt-1`} maxLength={500} placeholder="Calle, número, ciudad y provincia" value={form.direccionComercial ?? ""} onChange={(event) => setValue("direccionComercial", event.target.value)} /></label>
         </div>
+        <OwnerLocationFields form={form} submitted={submitted} change={value => setForm(current => ({ ...current, ...value }))} />
         <div className="grid gap-3 sm:grid-cols-2"><h2 className="font-semibold sm:col-span-2">Redes sociales</h2>{([['instagramUrl', 'Instagram'], ['facebookUrl', 'Facebook'], ['tiktokUrl', 'TikTok'], ['youtubeUrl', 'YouTube']] as const).map(([key, label]) => <label key={key} className="text-xs font-semibold text-slate-600">{label}<input type="url" className={`${field} mt-1`} placeholder={`https://${label.toLowerCase()}.com/...`} value={form[key] ?? ""} onChange={(event) => setValue(key, event.target.value)} /></label>)}</div>
         {!modoCatalogo && <>
         <div className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-4">

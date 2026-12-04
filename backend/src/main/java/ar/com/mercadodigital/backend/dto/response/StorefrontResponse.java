@@ -30,6 +30,7 @@ public class StorefrontResponse {
     String emailComercial;
     String telefonoComercial;
     String direccionComercial;
+    String mapaEmbedUrl;
     String footerTexto;
     String quienesTitulo;
     String quienesTexto;

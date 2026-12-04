@@ -1,3 +1,4 @@
+import FinanciacionCard from "./FinanciacionCard"
 import { useId, useRef } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import type { StorefrontCatalogoItem } from "../types/storefrontCatalogo"
@@ -20,7 +21,7 @@ export default function StorefrontCollection({ title, items, origin, onViewAll, 
         const focusId = `${title}-${reference}`
         return <Link key={reference} id={`product-${focusId}`} className="sf-collection-item" to={path} onClick={e => {
           if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); navigate(path, { state: { catalogReturn: { ...origin, product: focusId, scroll: window.scrollY } } }) }
-        }}><div className="sf-collection-image"><StorefrontProductImage src={item.imagenPrincipal} alt="" className="sf-contained-image" /></div><h3>{item.nombrePublico}</h3><p>{precioCatalogo(item)}</p></Link>
+        }}><div className="sf-collection-image"><StorefrontProductImage src={item.imagenPrincipal} alt="" className="sf-contained-image" /></div><h3>{item.nombrePublico}</h3><p>{precioCatalogo(item)}</p>{item.modoCatalogo && <FinanciacionCard plan={item.financiacionDestacada} />}</Link>
       })}
     </div>
   </section>

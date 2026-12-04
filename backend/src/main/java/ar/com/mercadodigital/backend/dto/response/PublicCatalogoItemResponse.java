@@ -23,4 +23,7 @@ public class PublicCatalogoItemResponse {
     boolean novedad;
     boolean modoCatalogo;
     String precioPublicoArs;
+    FinanciacionDestacada financiacionDestacada;
+
+    public record FinanciacionDestacada(UUID id, String nombre, int cuotas, String valorCuotaArs) {}
 }

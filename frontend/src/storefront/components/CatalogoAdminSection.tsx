@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import OwnerDeliveryEditor from "../dashboard/OwnerDeliveryEditor"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import * as api from "../api/catalogoAdminApi"
 import { catalogoError, confirmCatalogoLeave, useCatalogoDraft } from "../hooks/useCatalogoDraft"
@@ -45,7 +46,11 @@ export default function CatalogoAdminSection({ id, notify, refreshBranding, modo
   </section>
 }
 
-export function ConfigEditor({ id, initial, refresh, notify, view = "all" }: { id: string; initial: api.ConfigCatalogo; view?: string; refresh: () => Promise<unknown>; notify: (text: string) => void }) {
+type ConfigEditorProps = { id: string; initial: api.ConfigCatalogo; view?: string; refresh: () => Promise<unknown>; notify: (text: string) => void }
+export function ConfigEditor(props: ConfigEditorProps) {
+  return props.view === "delivery" ? <OwnerDeliveryEditor {...props} /> : <ConfigEditorFields {...props} />
+}
+function ConfigEditorFields({ id, initial, refresh, notify, view = "all" }: ConfigEditorProps) {
   const [snapshot, setSnapshot] = useState(initial)
   const original = { cotizacionUsd: cotizacionDosDecimales(snapshot.cotizacionUsd), telefonoComercial: snapshot.telefonoComercial ?? "", condicionesEntrega: snapshot.condicionesEntrega ?? "" }
   const [form, setForm] = useState(original)

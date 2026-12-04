@@ -126,6 +126,21 @@
 .sf-detail-price { padding: 0; }
 .sf-price { font-size: clamp(28px,2.6vw,34px); font-weight: 600; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .sf-detail-contact { display: grid; gap: 8px; max-width: 440px; }
+.sf-card-financing { margin-top: 5px; color: #176445; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.sf-card-financing strong { font-weight: 600; }
+.sf-card-financing-name { display: block; color: var(--sf-muted); font-size: 11px; }
+.sf-delivery-estimate { margin-top: 8px; color: var(--sf-muted); font-size: 13px; }
+.sf-location-content { padding-bottom: 16px; }
+.sf-location-content p { padding-left: 0; }
+.sf-location-content iframe, .sf-owner-location-preview iframe { width: 100%; height: 250px; border: 0; border-radius: 8px; background: #f5f6f7; }
+.sf-location-content a { display: inline-block; margin-top: 10px; text-decoration: underline; text-underline-offset: 3px; }
+.sf-location + .sf-delivery, .sf-delivery + .sf-location { border-top: 0; }
+.sf-product-share { font-size: 13px; color: var(--sf-muted); }
+.sf-share-button { display: inline-flex; min-height: 40px; align-items: center; gap: 7px; color: #176445; font-weight: 500; }
+.sf-share-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sf-share-button:disabled { opacity: .6; }
+.sf-share-button:focus-visible, .sf-location summary:focus-visible { outline: 2px solid #176445; outline-offset: 3px; }
+.sf-product-share textarea { width: 100%; padding: 12px; border: 1px solid var(--sf-line); border-radius: 8px; margin-top: 8px; }
 .sf-detail-contact > button { border-radius: 8px; background: #176445; color: #fff; }
 .sf-mobile-price { display: none; }
 .sf-description { margin-top: 32px; padding: 26px 0; border-top: 1px solid var(--sf-line); max-width: 850px; }

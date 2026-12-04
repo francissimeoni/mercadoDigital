@@ -7,10 +7,17 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import ar.com.mercadodigital.backend.dto.FinanciacionAdminDto.Plan;
 import ar.com.mercadodigital.backend.dto.response.PublicFinanciacionResponse;
+import ar.com.mercadodigital.backend.entity.StorefrontFinanciacion;
 import ar.com.mercadodigital.backend.exception.BadRequestException;
 
 @Component
 public class FinanciacionCalculator {
+    public PublicFinanciacionResponse calcular(BigDecimal contado, StorefrontFinanciacion config) {
+        if (config == null || !config.isHabilitada()) return PublicFinanciacionResponse.vacia(contado == null ? null : contado.toPlainString());
+        return calcular(contado, true, config.getCondiciones(), config.getPlanes().stream()
+                .map(p -> new Plan(p.getId(), p.getNombre(), p.getCuotas(), p.getRecargoPorcentaje(), p.isActivo(), p.isDestacado())).toList());
+    }
+
     public PublicFinanciacionResponse calcular(BigDecimal contado, boolean habilitada, String condiciones, List<Plan> planes) {
         if (!habilitada || contado == null) return PublicFinanciacionResponse.vacia(contado == null ? null : contado.toPlainString());
         var activos = planes.stream().filter(Plan::activo)

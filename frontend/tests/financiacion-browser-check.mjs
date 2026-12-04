@@ -5,9 +5,10 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 
 // Navegador instalado y componentes reales. Solo la API es sintética; sin servicios externos.
-const out = path.resolve(import.meta.dirname, '../../artifacts/financiacion-compacta')
+const out = path.resolve(import.meta.dirname, '../../artifacts/storefront-confianza')
 const profile = path.join(out, 'chrome-financiacion-profile')
-const { server, url } = await startTransitionPreview()
+const mapUrl = 'https://www.google.com/maps/embed?pb=!1m18!2m3'
+const { server, url } = await startTransitionPreview({ branding: { direccionComercial: 'Calle de prueba 123, Reconquista, Santa Fe', mapaEmbedUrl: mapUrl } })
 const previous = server.listeners('request')[0]
 server.removeAllListeners('request')
 let config = { habilitada: true, condiciones: 'Visa y Mastercard. Cobertura local.', version: 0, planes: [
@@ -15,12 +16,25 @@ let config = { habilitada: true, condiciones: 'Visa y Mastercard. Cobertura loca
   { id: '00000000-0000-0000-0000-000000000002', nombre: '6 Cuotas', cuotas: 6, recargoPorcentaje: '20.00', activo: true, destacado: false },
 ] }
 let failPublic = false, lastSaved
+let delivery = { cotizacionUsd: '1200.000000', condicionesEntrega: 'Entrega en la zona de cobertura del negocio.', telefonoComercial: '+5491112345678', version: 0, modo: 'PREPARACION', pendientes: [], plazoEntregaDias: 5, mostrarPlazoEntrega: true }
+let content = { nombreComercial: 'Tienda del Sur', direccionComercial: 'Calle de prueba 123, Reconquista, Santa Fe', publicarUbicacion: false, mapaEmbedUrl: null, portadas: [], quienesGaleria: [], colorPrimario: '#0f5f53', colorSecundario: '#176445', transferenciaHabilitada: false }
+let locationSaves = 0, deliverySaves = 0
 const publicData = input => ({ precioContadoArs: '128000.25', condiciones: input.condiciones,
   destacadoId: input.planes.find(p => p.activo && p.destacado)?.id ?? input.planes.find(p => p.activo)?.id,
   planes: input.habilitada ? input.planes.filter(p => p.activo).map(p => ({ id: p.id, nombre: p.nombre, cuotas: p.cuotas, valorCuotaArs: '25600.05', totalFinanciadoArs: '153600.30', sinInteres: false, cuotaAproximada: false })) : [] })
 server.on('request', async (req, res) => {
   const u = new URL(req.url, url)
   const json = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)) }
+  const input = async () => { let raw = ''; for await (const part of req) raw += part; return JSON.parse(raw) }
+  if (u.pathname.endsWith('/storefront/contenido')) {
+    if (req.method === 'GET') return json(content)
+    content = { ...content, ...await input() }; locationSaves++; return json(content)
+  }
+  if (u.pathname.endsWith('/catalogo-config/entrega')) {
+    delivery = { ...delivery, ...await input(), version: delivery.version + 1 }; deliverySaves++; return json(delivery)
+  }
+  if (u.pathname.endsWith('/catalogo-config')) return json(delivery)
+  if (u.pathname === '/api/public/catalogo/tienda') return json([{ productoId: 'p1', nombrePublico: 'Cafetera espresso compacta', categoriaProducto: 'Cocina', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, novedad: true, financiacionDestacada: config.habilitada ? { id: config.planes[0].id, nombre: 'Zeta', cuotas: 6, valorCuotaArs: '25600.05' } : null }])
   if (u.pathname.endsWith('/financiacion') || u.pathname.endsWith('/financiacion/vista-previa')) {
     if (u.pathname.startsWith('/api/public/')) return failPublic ? json({}, 503) : json(publicData(config))
     if (req.method === 'GET') return json(config)
@@ -34,7 +48,7 @@ server.on('request', async (req, res) => {
   }
   if (u.pathname.endsWith('/catalogo-config/productos')) return json([{ productoId: 'p1', nombre: 'Cafetera espresso compacta', activo: true, moneda: 'ARS', calculo: { estado: 'LISTO', precioPublicoArs: '128000.25' } }])
   if (u.pathname.endsWith('/productos-propios')) return json([{ id: 'p1', nombre: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', media: [], sku: 'C01', imagenPrincipalUrl: null, activo: true }])
-  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: 'Entrega en la zona de cobertura del negocio.' })
+  if (u.pathname.endsWith('/productos/p1')) return json({ productoId: 'p1', productoCanonicoId: null, nombrePublico: 'Cafetera espresso compacta', descripcion: 'Espresso con vapor.', modoCatalogo: true, precioPublicoArs: '128000.25', mejorPrecioFinalEstimado: 128000.25, precioFinalIncluyeEnvio: true, imagenes: [], condicionesEntrega: delivery.condicionesEntrega, plazoEntregaDias: delivery.mostrarPlazoEntrega ? delivery.plazoEntregaDias : null })
   return previous(req, res)
 })
 await fs.mkdir(profile, { recursive: true })
@@ -65,8 +79,8 @@ try {
   })
   const evaluate = async expression => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value }
   const until = async expression => { for (let i = 0; i < 100; i++) { if (await evaluate(expression)) return; await sleep(75) } throw Error('Tiempo agotado: ' + expression) }
-  const click = text => evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(text)})).click()`)
-  const change = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const p=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()`)
+  const click = text => evaluate(`[...document.querySelectorAll('button')].find(b=>b.getClientRects().length&&b.textContent.includes(${JSON.stringify(text)})).click()`)
+  const change = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const p=e.tagName==='SELECT'?HTMLSelectElement.prototype:e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()`)
   const navigate = route => cdp('Page.navigate', { url: url + route })
   const capture = async name => { await sleep(100); await fs.writeFile(path.join(out, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })).data, 'base64')) }
   const noOverflow = async () => assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, 'Sin desborde horizontal')
@@ -86,6 +100,15 @@ try {
     await noOverflow(); await capture('planes-' + width)
     await click('Ver menos'); await until('document.querySelector(".sf-financing-link").getAttribute("aria-expanded")==="false"')
     assert.equal(await evaluate('document.activeElement.classList.contains("sf-financing-link")'), true)
+    assert.equal(await evaluate('Boolean(document.querySelector(".sf-location iframe"))'), false)
+    await evaluate('document.querySelector(".sf-location summary").click()')
+    await until('Boolean(document.querySelector(".sf-location iframe"))')
+    assert.equal(await evaluate('document.querySelector(".sf-location iframe").title.includes("Reconquista")'), true)
+    assert.equal(await evaluate('document.querySelector(".sf-location iframe").getBoundingClientRect().height'), 250)
+    assert.equal(await evaluate('document.querySelector(".sf-delivery-estimate").textContent'), 'Entrega estimada: 5 días hábiles.')
+    await noOverflow(); await capture('ubicacion-' + width)
+    await evaluate('document.querySelector(".sf-location summary").click()')
+    await until('!document.querySelector(".sf-location iframe")')
   }
   result.casos.push('Desplegable sin modal, chip, teclado, foco y ausencia de desborde a 1366, 390 y 320 px')
   await click('Comprar por WhatsApp'); await until('document.body.textContent.includes("Elegí con quién comprar")')
@@ -95,6 +118,19 @@ try {
   assert.equal(await evaluate('Boolean(document.querySelector(".sf-financing"))'), false)
   assert.equal(await evaluate('document.body.textContent.includes("Comprar por WhatsApp")'), true)
   failPublic = false; result.casos.push('Un error de financiación conserva el precio y el contacto')
+  await navigate('/catalogo'); await until('document.querySelectorAll(".sf-card-financing").length===2')
+  assert.equal(await evaluate('[...document.querySelectorAll(".sf-card-financing")].every(e=>e.textContent.includes("6 cuotas de $ 25.600,05"))'), true)
+  await noOverflow(); await capture('catalogo-320')
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await noOverflow(); await capture('catalogo-1366')
+  result.casos.push('Cuota destacada consistente en grilla y Novedades, sin consultas por tarjeta')
+  await navigate('/producto/p1'); await until('Boolean(document.querySelector(".sf-share-button"))')
+  await evaluate('window.__sharePopup={opener:{},location:{href:""},close(){}};window.open=()=>window.__sharePopup')
+  await click('Compartir'); await until('Boolean(window.__sharePopup.location.href)')
+  const shared = new URL(await evaluate('window.__sharePopup.location.href'))
+  assert.equal(shared.origin, 'https://api.whatsapp.com')
+  assert.ok(shared.searchParams.get('text').includes('💳') && shared.searchParams.get('text').includes('🚚'))
+  assert.ok(shared.searchParams.get('text').endsWith('\n\nhttps://tienda.test.invalid/api/public/share/producto/p1'))
+  result.casos.push('Compartir público prepara borrador Unicode intacto, sin destinatario fijo ni envío real')
   await evaluate(`localStorage.setItem('md:storefront-session',${JSON.stringify(JSON.stringify({ token: 'sesion-sintetica-local', nombre: 'Responsable', email: 'owner@test.invalid', roles: ['REVENDEDOR'], revendedorId: 'r1', clienteId: null, asesorId: null, issuedAt: '2026-12-04' }))})`)
   await navigate('/mi-tienda?tab=precios&apartado=financiacion&origen=prueba')
   await until('Boolean(document.querySelector(".financing-plan"))')
@@ -122,6 +158,25 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
   await noOverflow(); await capture('difusion-390')
   result.casos.push('Difusión con descripción, financiación, envío y enlace limpio; copia idéntica sin mensajes reales')
+  await navigate('/mi-tienda?tab=precios&apartado=envios'); await until('Boolean(document.querySelector("#catalogo-condiciones-entrega"))')
+  await change('input[aria-describedby^="delivery-days-help"]', '7')
+  await evaluate('document.querySelector("#catalogo-condiciones-entrega").closest("form").querySelector("button").click()')
+  await until('document.body.textContent.includes("Condiciones de entrega guardadas")')
+  assert.equal(deliverySaves, 1); assert.equal(delivery.plazoEntregaDias, 7)
+  await noOverflow(); await capture('entrega-390')
+  await navigate('/producto/p1'); await until('document.querySelector(".sf-delivery-estimate")?.textContent.includes("7 días")')
+  delivery.mostrarPlazoEntrega = false
+  await navigate('/catalogo'); await until('Boolean(document.querySelector(".sf-product-card"))')
+  await navigate('/producto/p1'); await until('Boolean(document.querySelector(".sf-price"))')
+  assert.equal(await evaluate('Boolean(document.querySelector(".sf-delivery-estimate"))'), false)
+  await navigate('/mi-tienda?tab=cuenta'); await until('document.body.textContent.includes("Ubicación del negocio")')
+  assert.equal(await evaluate('document.querySelector("legend").closest("fieldset").querySelector("input[type=checkbox]").checked'), false)
+  await change('textarea[placeholder^="Pegá el código"]', mapUrl)
+  await evaluate('document.querySelector("legend").closest("fieldset").querySelector("input[type=checkbox]").click()')
+  await noOverflow(); await capture('ubicacion-panel-390')
+  await click('Guardar y publicar'); await until('document.body.textContent.includes("La página de la tienda quedó actualizada")')
+  assert.equal(locationSaves, 1); assert.equal(content.publicarUbicacion, true); assert.equal(content.mapaEmbedUrl, mapUrl)
+  result.casos.push('Plazo opcional y ubicación con consentimiento explícito, vista previa y un guardado por formulario')
   await navigate('/mi-tienda?tab=precios&apartado=financiacion'); await until('Boolean(document.querySelector(".financing-plan"))')
   await evaluate('document.querySelector("[role=switch]").click()')
   await until('!document.querySelector("[role=switch]").checked && document.querySelector(".financing-savebar").textContent.includes("Cambios sin guardar")')

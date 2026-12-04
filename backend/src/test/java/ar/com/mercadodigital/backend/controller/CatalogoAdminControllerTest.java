@@ -29,6 +29,17 @@ class CatalogoAdminControllerTest {
     String token(String role) { return "Bearer " + jwt.generarToken(UUID.randomUUID(), "local@test.invalid", List.of(role)); }
 
     @Test void anonimoNoAccede() throws Exception { mvc.perform(get(path())).andExpect(status().isForbidden()); verifyNoInteractions(service); }
+    @Test void entregaValidaRangosYNoPermiteAccesoAnonimo() throws Exception {
+        mvc.perform(put(path()+"/entrega").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plazoEntregaDias\":5,\"mostrarPlazoEntrega\":true,\"version\":0}")).andExpect(status().isForbidden());
+        for (String body : List.of("{\"plazoEntregaDias\":0,\"mostrarPlazoEntrega\":true,\"version\":0}",
+                "{\"plazoEntregaDias\":366,\"mostrarPlazoEntrega\":true,\"version\":0}",
+                "{\"plazoEntregaDias\":5,\"version\":0}")) {
+            mvc.perform(put(path()+"/entrega").header("Authorization", token("REVENDEDOR"))
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(service);
+    }
     @Test void clienteYAsesorNoAcceden() throws Exception {
         for (String rol : List.of("CLIENTE", "ASESOR_VENTA")) mvc.perform(get(path()).header("Authorization", token(rol))).andExpect(status().isForbidden());
         verifyNoInteractions(service);

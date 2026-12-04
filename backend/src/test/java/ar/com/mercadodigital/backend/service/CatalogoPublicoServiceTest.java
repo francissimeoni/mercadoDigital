@@ -51,6 +51,16 @@ class CatalogoPublicoServiceTest {
     @Test void stockNoInformadoNoImpidePublicacion() {
         precio.getProducto().setStock(null); assertEquals(1, service.listado(tienda).size());
     }
+    @Test void plazoPrivadoSoloSePublicaConPermisoSinUsarLaDemoraLegada() {
+        config.setPlazoEntregaDias(7);
+        assertNull(service.detalle(tienda, precio.getProducto().getId()).plazoEntregaDias());
+        config.setMostrarPlazoEntrega(true);
+        assertEquals(7, service.detalle(tienda, precio.getProducto().getId()).plazoEntregaDias());
+        assertEquals(7, service.listado(tienda).get(0).plazoEntregaDias());
+        config.setMostrarPlazoEntrega(false);
+        assertNull(service.listado(tienda).get(0).plazoEntregaDias());
+        assertEquals(7, config.getPlazoEntregaDias());
+    }
     @Test void unResultadoQueRedondeaACeroNoSePublica() {
         precio.setMoneda("USD"); precio.setPrecioOriginal(new BigDecimal("0.01")); config.setCotizacionUsd(new BigDecimal("0.000001"));
         assertTrue(service.listado(tienda).isEmpty());

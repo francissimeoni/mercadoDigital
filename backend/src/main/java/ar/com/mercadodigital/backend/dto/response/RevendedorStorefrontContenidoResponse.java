@@ -24,6 +24,8 @@ public class RevendedorStorefrontContenidoResponse {
     String emailComercial;
     String telefonoComercial;
     String direccionComercial;
+    boolean publicarUbicacion;
+    String mapaEmbedUrl;
     String instagramUrl;
     String facebookUrl;
     String tiktokUrl;

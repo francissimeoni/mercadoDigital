@@ -1,4 +1,7 @@
+export type FinanciacionDestacada = { id: string; nombre: string | null; cuotas: number; valorCuotaArs: string }
+
 export type StorefrontCatalogoItem = {
+  financiacionDestacada?: FinanciacionDestacada | null
   modoCatalogo?: boolean
   precioPublicoArs?: string
   productoId: string
@@ -15,6 +18,7 @@ export type StorefrontCatalogoItem = {
 }
 
 export type StorefrontProductoDetalle = {
+  plazoEntregaDias?: number | null
   precioFinalIncluyeEnvio?: boolean
   modoCatalogo?: boolean
   precioPublicoArs?: string

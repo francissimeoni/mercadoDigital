@@ -67,8 +67,14 @@ public class RevendedorStorefront extends BaseEntity {
     @Column(name = "telefono_comercial", length = 80)
     private String telefonoComercial;
 
-    @Column(name = "direccion_comercial", length = 255)
+    @Column(name = "direccion_comercial", length = 500)
     private String direccionComercial;
+
+    @Column(name = "publicar_ubicacion", nullable = false)
+    private boolean publicarUbicacion;
+
+    @Column(name = "mapa_embed_url", length = 6000)
+    private String mapaEmbedUrl;
 
     @Column(name = "footer_texto", length = 500)
     private String footerTexto;

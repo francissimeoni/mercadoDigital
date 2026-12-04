@@ -161,6 +161,7 @@ function toBranding(storefront: TenantStorefront | null, host: string | null): T
     emailComercial: storefront.emailComercial,
     telefonoComercial: storefront.telefonoComercial,
     direccionComercial: storefront.direccionComercial,
+    mapaEmbedUrl: storefront.mapaEmbedUrl,
     footerTexto: storefront.footerTexto || localOverride?.footerTexto || null,
     quienesTitulo: storefront.quienesTitulo,
     quienesTexto: storefront.quienesTexto,

@@ -1,3 +1,4 @@
+import { enlaceWhatsAppCompartir } from "../utils/whatsappShare"
 import { useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { listarProductos, listarCategorias, listarAsesores, type ProductoPropio, type Asesor } from "../api/storefrontOwnerApi"
@@ -81,7 +82,7 @@ export default function OwnerDiffusionSection({ id, host, storeName, notify }: P
       }
       if (kind === "whatsapp") {
         if (!popup) throw new Error("El navegador bloqueó la ventana. Permití abrir WhatsApp o copiá el mensaje.")
-        popup.location.href = `https://wa.me/?text=${encodeURIComponent(currentMessage)}`
+        popup.location.href = enlaceWhatsAppCompartir(currentMessage)
       } else { await navigator.clipboard.writeText(kind === "link" ? shareUrl(items, contact) : currentMessage); notify(kind === "link" ? "Enlace copiado." : "Mensaje copiado.") }
     } catch (error) { popup?.close(); setActionError(error instanceof Error ? error.message : "No se pudo compartir. Reintentá.") }
     finally { actionLock.current = false; setActing(false) }

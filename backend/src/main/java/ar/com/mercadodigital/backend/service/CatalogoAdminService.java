@@ -123,6 +123,24 @@ public class CatalogoAdminService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Config guardarEntrega(UUID tienda, EntregaInput input) {
+        var sf = tienda(tienda, true);
+        var actual = configuraciones.findByRevendedor_Id(tienda).orElse(null);
+        version(actual == null ? -1 : actual.getVersion(), input.version());
+        if (Boolean.TRUE.equals(input.mostrarPlazoEntrega()) && input.plazoEntregaDias() == null)
+            throw new BadRequestException("Indicá el plazo en días hábiles para mostrarlo en las publicaciones.");
+        var antes = configResponse(actual, sf);
+        var nueva = actual == null ? new CatalogoConfiguracion() : actual;
+        nueva.setRevendedor(sf.getRevendedor());
+        nueva.setCondicionesEntrega(texto(input.condicionesEntrega()));
+        nueva.setPlazoEntregaDias(input.plazoEntregaDias());
+        nueva.setMostrarPlazoEntrega(Boolean.TRUE.equals(input.mostrarPlazoEntrega()));
+        var respuesta = configResponse(configuraciones.saveAndFlush(nueva), sf);
+        auditar("CATALOGO_ENTREGA", tienda, tienda, antes, respuesta);
+        return respuesta;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Categoria crearCategoria(UUID tienda, CategoriaInput input) {
         var sf = tienda(tienda, true);
         version(-1, input.version());
@@ -231,7 +249,8 @@ public class CatalogoAdminService {
         catch (BadRequestException ex) { pendientes.add("Revisá el formato internacional del WhatsApp comercial."); }
         if (c == null || texto(c.getCondicionesEntrega()) == null) pendientes.add("Indicá las condiciones y cobertura de entrega.");
         return new Config(cotizacion(c), c == null ? null : c.getCondicionesEntrega(), sf.getTelefonoComercial(),
-                c == null ? -1 : c.getVersion(), "PREPARACION", List.copyOf(pendientes));
+                c == null ? -1 : c.getVersion(), "PREPARACION", List.copyOf(pendientes),
+                c == null ? null : c.getPlazoEntregaDias(), c != null && c.isMostrarPlazoEntrega());
     }
 
     private Categoria categoriaResponse(CatalogoCategoriaEnvio c) { return new Categoria(c.getId(), c.getNombre(), c.getCostoArs(), c.getVersion()); }

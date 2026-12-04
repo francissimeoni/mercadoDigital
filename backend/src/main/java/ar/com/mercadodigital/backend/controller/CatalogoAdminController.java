@@ -15,6 +15,7 @@ public class CatalogoAdminController {
     @GetMapping public Config configuracion(@PathVariable UUID revendedorId) { return service.configuracion(revendedorId); }
     @PostMapping("/vista-previa") public Impacto previewConfig(@PathVariable UUID revendedorId, @Valid @RequestBody ConfigInput input) { return service.previewConfig(revendedorId, input); }
     @PutMapping public Config guardarConfig(@PathVariable UUID revendedorId, @Valid @RequestBody ConfigInput input) { return service.guardarConfig(revendedorId, input); }
+    @PutMapping("/entrega") public Config guardarEntrega(@PathVariable UUID revendedorId, @Valid @RequestBody EntregaInput input) { return service.guardarEntrega(revendedorId, input); }
     @GetMapping("/categorias") public List<Categoria> categorias(@PathVariable UUID revendedorId) { return service.categorias(revendedorId); }
     @PostMapping("/categorias") @ResponseStatus(HttpStatus.CREATED)
     public Categoria crearCategoria(@PathVariable UUID revendedorId, @Valid @RequestBody CategoriaInput input) { return service.crearCategoria(revendedorId, input); }

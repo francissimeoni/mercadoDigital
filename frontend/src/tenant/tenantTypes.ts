@@ -18,6 +18,7 @@ export type TenantStorefront = {
   emailComercial: string | null
   telefonoComercial: string | null
   direccionComercial: string | null
+  mapaEmbedUrl?: string | null
   footerTexto: string | null
   quienesTitulo: string | null
   quienesTexto: string | null
@@ -59,6 +60,7 @@ export type TenantBranding = {
   emailComercial: string | null
   telefonoComercial: string | null
   direccionComercial: string | null
+  mapaEmbedUrl?: string | null
   footerTexto: string | null
   quienesTitulo: string | null
   quienesTexto: string | null

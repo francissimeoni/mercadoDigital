@@ -1,3 +1,4 @@
+import FinanciacionCard from "./FinanciacionCard"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useTenant } from "../../tenant/useTenant"
 import { precioCatalogo } from "../utils/catalogoPublico"
@@ -18,6 +19,7 @@ export default function StorefrontProductCard({ item, tipoStorefront, catalogOri
       <h2 className="sf-card-name">{item.nombrePublico}</h2>
     </Link>
     <p className="sf-card-price">{precioCatalogo(item)}</p>
+    {item.modoCatalogo && <FinanciacionCard plan={item.financiacionDestacada} />}
     {!item.modoCatalogo && <p className="sf-card-availability">{(item.stockDisponible ?? 0) > 0 ? `Stock ${item.stockDisponible}` : "Sin stock"}</p>}
     <div className="sf-card-action">{item.modoCatalogo ? <CatalogoContactButton compacto productoId={reference} host={tenant.host ?? ""} precioMostrado={item.precioPublicoArs ?? ""} /> : <Link className="sf-button" to={`/producto/${reference}/checkout${search}`}>Comprar</Link>}</div>
   </article>

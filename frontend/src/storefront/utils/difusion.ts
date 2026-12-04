@@ -21,7 +21,7 @@ export function descripcionDifusion(value: string | null) {
   return first ?? text.slice(0, 157).replace(/\s+\S*$/, "") + "…"
 }
 
-export function mensajeDifusion(items: ProductoDifusion[], url: string, storeName?: string, asesor?: string) {
+export function mensajeDifusion(items: ProductoDifusion[], url: string, storeName?: string, asesor?: string, contexto: "tienda" | "visitante" = "tienda") {
   const blocks = items.map(item => {
     const financiacion = item.financiacion?.precioContadoArs === item.precioPublicoArs ? item.financiacion : undefined
     const cuotas = financiacion?.planes.map(plan => {
@@ -34,7 +34,7 @@ export function mensajeDifusion(items: ProductoDifusion[], url: string, storeNam
       item.precioFinalIncluyeEnvio ? "🚚 ¡Envío incluido!" : ""].filter(Boolean).join("\n\n")
   })
   return [items.length > 1 && storeName ? `*${textoPlano(storeName)}*` : "", ...blocks,
-    asesor ? `Te asesora: ${textoPlano(asesor)}.` : "", "Escribinos y coordinamos tu compra.", url].filter(Boolean).join("\n\n")
+    asesor ? `Te asesora: ${textoPlano(asesor)}.` : "", contexto === "visitante" ? "Consultá disponibilidad y coordiná tu compra con el negocio." : "Escribinos y coordinamos tu compra.", url].filter(Boolean).join("\n\n")
 }
 
 export function enlaceDifusion(host: string, ids: string[], asesorId?: string) {

@@ -56,6 +56,28 @@ class CatalogoAdminServiceTest {
     private ProductoInput input(String moneda, boolean incluido, UUID categoria) {
         return new ProductoInput(moneda, new BigDecimal("100"), incluido, categoria, -1L, null);
     }
+    @Test void entregaSeGuardaDirectamenteSinAlterarCotizacionNiTelefono() {
+        var original = config.getCotizacionUsd();
+        var respuesta = service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, true, 0L));
+        assertEquals(5, respuesta.plazoEntregaDias());
+        assertTrue(respuesta.mostrarPlazoEntrega());
+        assertEquals(original, config.getCotizacionUsd());
+        assertEquals("5491112345678", storefront.getTelefonoComercial());
+        verifyNoInteractions(precios);
+        assertFalse(service.guardarEntrega(tienda, new EntregaInput("Cobertura local", 5, false, 0L)).mostrarPlazoEntrega());
+        assertEquals(5, config.getPlazoEntregaDias());
+    }
+    @Test void entregaExigePlazoAlPublicarYVersionVigente() {
+        assertThrows(BadRequestException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, null, true, 0L)));
+        assertThrows(OperacionEnConflictoException.class, () -> service.guardarEntrega(tienda, new EntregaInput(null, 5, true, 9L)));
+        verify(configuraciones, never()).saveAndFlush(any());
+    }
+    @Test void entregaDeOtraTiendaSeRechazaAntesDeLeerConfiguracion() {
+        UUID ajena = UUID.randomUUID();
+        doThrow(new AccessDeniedException("otra tienda")).when(ownership).validarOwnership(ajena);
+        assertThrows(AccessDeniedException.class, () -> service.guardarEntrega(ajena, new EntregaInput(null, 5, true, 0L)));
+        verify(configuraciones, never()).findByRevendedor_Id(ajena);
+    }
     private ProductoInput confirmado(ProductoInput input) {
         return new ProductoInput(input.moneda(), input.precioOriginal(), input.incluyeEnvio(), input.categoriaEnvioId(), input.version(),
                 service.previewProducto(tienda, productoId, input).token());

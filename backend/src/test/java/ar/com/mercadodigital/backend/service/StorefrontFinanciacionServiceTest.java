@@ -30,7 +30,7 @@ class StorefrontFinanciacionServiceTest {
         when(storefronts.findForCatalogoUpdate(tienda)).thenReturn(Optional.of(sf));
         when(configs.findByStorefront_Id(sf.getId())).thenReturn(Optional.empty());
         var p = new RevendedorProducto(); p.setNombre("Cafetera");
-        when(catalogo.detalle(tienda, producto)).thenReturn(new CatalogoPublicoService.Publicacion(p, new BigDecimal("100.00"), null));
+        when(catalogo.detalle(tienda, producto)).thenReturn(new CatalogoPublicoService.Publicacion(p, new BigDecimal("100.00"), null, null));
     }
     Input input(boolean enabled, List<Plan> planes, String token) { return new Input(enabled, "Visa", -1L, planes, producto, token); }
     @Test void tiendaNuevaComienzaDesactivadaYNoCreaDatosAlLeer() {
@@ -54,7 +54,7 @@ class StorefrontFinanciacionServiceTest {
         var token = service.preview(tienda, input(true, List.of(plan), null)).token();
         assertThrows(OperacionEnConflictoException.class, () -> service.guardar(tienda, input(false, List.of(plan), token)));
         var p = new RevendedorProducto(); p.setNombre("Cafetera");
-        when(catalogo.detalle(tienda, producto)).thenReturn(new CatalogoPublicoService.Publicacion(p, new BigDecimal("101.00"), null));
+        when(catalogo.detalle(tienda, producto)).thenReturn(new CatalogoPublicoService.Publicacion(p, new BigDecimal("101.00"), null, null));
         assertThrows(OperacionEnConflictoException.class, () -> service.guardar(tienda, input(true, List.of(plan), token)));
         var existente = new StorefrontFinanciacion(); existente.setVersion(3);
         when(configs.findByStorefront_Id(sf.getId())).thenReturn(Optional.of(existente));

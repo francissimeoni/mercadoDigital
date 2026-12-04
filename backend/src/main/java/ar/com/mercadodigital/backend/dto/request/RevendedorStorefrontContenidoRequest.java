@@ -59,6 +59,11 @@ public class RevendedorStorefrontContenidoRequest {
     @Size(max = 500)
     private String direccionComercial;
 
+    private Boolean publicarUbicacion;
+
+    @Size(max = 6000)
+    private String mapaEmbedUrl;
+
     @Valid
     @Size(max = 20)
     private List<StorefrontGaleriaItemRequest> quienesGaleria = new ArrayList<>();

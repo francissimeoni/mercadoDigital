@@ -24,6 +24,7 @@ import ar.com.mercadodigital.backend.repository.RevendedorStorefrontRepository;
 
 @ExtendWith(MockitoExtension.class)
 class StorefrontServiceTest {
+    @org.mockito.Spy private com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
     @Mock private CatalogoModoService modoCatalogo;
 
     @Mock
@@ -39,6 +40,38 @@ class StorefrontServiceTest {
 
     @InjectMocks
     private StorefrontService storefrontService;
+
+    @Test
+    void direccionYMapaSoloSeExponenConConsentimientoYDatosValidos() {
+        var revendedor = new Revendedor(); revendedor.setId(UUID.randomUUID()); revendedor.setActivo(true);
+        var sf = new RevendedorStorefront(); sf.setRevendedor(revendedor); sf.setPublicada(true);
+        sf.setDireccionComercial("Calle privada 123, Reconquista");
+        sf.setMapaEmbedUrl("https://www.google.com/maps/embed?pb=!1m18!2m3");
+        when(revendedorStorefrontRepository.findByDominioPublicoIgnoreCase("tienda.test.invalid")).thenReturn(Optional.of(sf));
+        when(revendedorStorefrontRepository.findByRevendedor_Id(revendedor.getId())).thenReturn(Optional.of(sf));
+        var oculta = storefrontService.resolverPorHost("tienda.test.invalid");
+        org.junit.jupiter.api.Assertions.assertNull(oculta.getDireccionComercial());
+        org.junit.jupiter.api.Assertions.assertNull(oculta.getMapaEmbedUrl());
+        assertEquals(sf.getDireccionComercial(), storefrontService.getContenidoRevendedor(revendedor.getId()).getDireccionComercial());
+        assertEquals(sf.getMapaEmbedUrl(), storefrontService.getContenidoRevendedor(revendedor.getId()).getMapaEmbedUrl());
+        sf.setPublicarUbicacion(true);
+        assertEquals(sf.getMapaEmbedUrl(), storefrontService.resolverPorHost("tienda.test.invalid").getMapaEmbedUrl());
+        assertEquals(sf.getDireccionComercial(), storefrontService.resolverPorHost("tienda.test.invalid").getDireccionComercial());
+        sf.setPublicarUbicacion(false);
+        org.junit.jupiter.api.Assertions.assertNull(storefrontService.resolverPorHost("tienda.test.invalid").getDireccionComercial());
+        assertEquals("Calle privada 123, Reconquista", sf.getDireccionComercial());
+    }
+
+    @Test
+    void mapaNoAdmiteHostsSimilaresCredencialesHtmlNiProtocolosAjenos() {
+        for (String invalid : java.util.List.of("https://www.google.com.evil.invalid/maps/embed?pb=x",
+                "http://www.google.com/maps/embed?pb=x", "https://evil.invalid@www.google.com/maps/embed?pb=x",
+                "https://www.google.com/maps/search?q=x", "https://maps.app.goo.gl/example",
+                "<iframe src='https://www.google.com/maps/embed?pb=x'></iframe>",
+                "https://www.google.com:8443/maps/embed?pb=x")) {
+            assertThrows(BadRequestException.class, () -> StorefrontUbicacion.normalizarMapa(invalid));
+        }
+    }
 
     @Test
     void resuelveStorefrontPublicadoPorHost() {

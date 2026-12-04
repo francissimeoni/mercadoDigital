@@ -74,6 +74,7 @@ export type StorefrontMetrics = {
 export type StorefrontGalleryItem = { id: string | null; imagenUrl: string; titulo: string | null; comentario: string | null }
 export type StorefrontHeroSlide = { id: string | null; imagenUrl: string; titulo: string | null; subtitulo: string | null }
 export type StorefrontContent = {
+  publicarUbicacion?: boolean; mapaEmbedUrl?: string | null
   nombreComercial: string; logoUrl: string | null; faviconUrl: string | null
   colorPrimario: string | null; colorSecundario: string | null
   heroTitulo: string | null; heroSubtitulo: string | null; heroImagenUrl: string | null; portadas: StorefrontHeroSlide[]; footerTexto: string | null

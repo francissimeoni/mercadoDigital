@@ -2,7 +2,7 @@ import type { FinanciacionPublica, PlanFinanciacionPublico } from "../types/fina
 import { formatPrecioArs } from "../utils/catalogoPublico"
 import { nombreFinanciacion } from "../utils/financiacion"
 
-export function CuotaFinanciacion({ plan }: { plan: PlanFinanciacionPublico }) {
+export function CuotaFinanciacion({ plan }: { plan: Pick<PlanFinanciacionPublico, "cuotas" | "valorCuotaArs"> }) {
   return <span>{plan.cuotas} {plan.cuotas === 1 ? "cuota" : "cuotas"} de <strong>{formatPrecioArs(plan.valorCuotaArs)}</strong></span>
 }
 
