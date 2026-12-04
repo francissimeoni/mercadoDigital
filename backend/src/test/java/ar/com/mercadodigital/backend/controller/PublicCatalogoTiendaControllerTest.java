@@ -20,6 +20,9 @@ import ar.com.mercadodigital.backend.exception.ResourceNotFoundException;
         "app.security.enabled=true", "app.security.jwt-secret=catalogo-publico-local-test"})
 @Import({SecurityConfig.class, JwtFilter.class, JwtService.class})
 class PublicCatalogoTiendaControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private ar.com.mercadodigital.backend.service.StorefrontTokenPolicy tokenPolicy;
+
     @Autowired MockMvc mvc;
     @MockBean StorefrontService storefronts;
     @MockBean PublicCatalogoService catalogo;

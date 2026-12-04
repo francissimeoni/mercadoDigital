@@ -122,6 +122,7 @@ public class StorefrontAuthService {
     @Transactional
     public StorefrontAuthResponse registrarCliente(StorefrontClienteRegistroRequest request) {
         StorefrontResponse storefront = resolverStorefront(request.getStorefrontHost());
+        validarAccesoCliente(storefront);
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         Usuario existente = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
 
@@ -178,6 +179,9 @@ public class StorefrontAuthService {
         boolean esAdminMd = roles.contains("ADMIN_MD");
         boolean esAsesor = roles.contains("ASESOR_VENTA");
         boolean esCliente = roles.contains("CLIENTE");
+        if (storefront.isModoCatalogo() && (forzarCliente || (!esRevendedor && !esAdminMd && !esAsesor))) {
+            throw credencialesInvalidas();
+        }
         boolean esOperativo = roles.stream().anyMatch(rol ->
                 rol.equals("PROVEEDOR") || rol.equals("ADMIN_MD") || rol.equals("LOGISTICA_MD"));
 
@@ -188,6 +192,11 @@ public class StorefrontAuthService {
         String revendedorId = null;
         String clienteId = null;
         String asesorId = null;
+
+        if (!esAdminMd) {
+            storefrontCredencialRepository.findByRevendedor_IdAndUsuario_Id(storeRevendedorId, usuario.getId())
+                    .ifPresent(c -> { if (!c.isActivo()) throw credencialesInvalidas(); });
+        }
 
         if (esAdminMd) {
             // El acceso administrativo queda contextualizado en la tienda desde la que se inicio sesion.
@@ -321,6 +330,7 @@ public class StorefrontAuthService {
     @Transactional
     public StorefrontAuthResponse autenticarClienteGoogle(String storefrontHost, String emailGoogle, String nombreGoogle) {
         StorefrontResponse storefront = this.resolverStorefront(storefrontHost);
+        validarAccesoCliente(storefront);
         String email = emailGoogle.trim().toLowerCase(Locale.ROOT);
         Usuario cliente = this.usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
         if (cliente == null) {
@@ -355,6 +365,7 @@ public class StorefrontAuthService {
     }
 
     private StorefrontAuthResponse emitirSesionCliente(Usuario usuario, StorefrontResponse storefront) {
+        validarAccesoCliente(storefront);
         UUID revendedorId = storefront.getRevendedorId();
         if (revendedorId == null || !usuario.isActivo()) {
             throw this.credencialesInvalidas();
@@ -364,5 +375,11 @@ public class StorefrontAuthService {
         String refreshToken = this.jwtService.generarRefreshToken(usuario.getId(), usuario.getEmail(), ROLES_SESION_CLIENTE);
         String nombre = usuario.getNombre() == null || usuario.getNombre().isBlank() ? usuario.getEmail() : usuario.getNombre();
         return StorefrontAuthResponse.builder().token(token).refreshToken(refreshToken).email(usuario.getEmail()).nombre(nombre).issuedAt(LocalDateTime.now().format(ISSUED_AT)).revendedorId(relacion.getRevendedor().getId().toString()).clienteId(usuario.getId().toString()).roles(ROLES_SESION_CLIENTE).build();
+    }
+
+    private void validarAccesoCliente(StorefrontResponse storefront) {
+        if (storefront.isModoCatalogo()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acceso no disponible");
+        }
     }
 }

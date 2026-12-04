@@ -95,6 +95,9 @@ import ar.com.mercadodigital.backend.service.StorefrontMetricasService;
 @Import({ SecurityConfig.class, JwtFilter.class, JwtService.class })
 @org.springframework.test.context.TestPropertySource(properties = "mercadopago.enabled=true")
 class SecurityAccessTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private ar.com.mercadodigital.backend.service.StorefrontTokenPolicy tokenPolicy;
+
 
     @MockBean
     private ar.com.mercadodigital.backend.service.StorefrontClienteCuentaService customerAccount;

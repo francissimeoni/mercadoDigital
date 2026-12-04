@@ -108,7 +108,7 @@ function ProductDetail() {
 
   return (
     <section className="sf-product-detail">
-      {location.state?.compraCatalogo && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">Ahora esta tienda recibe consultas por WhatsApp. Elegí un contacto para coordinar tu compra.{location.state?.pedidoSinEnlace && <> Si ya tenés un pedido, consultalo desde <Link to="/mi-cuenta" className="font-semibold underline">tu cuenta</Link> o usá el enlace de seguimiento que recibiste.</>}</div>}
+      {location.state?.compraCatalogo && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">Ahora esta tienda recibe consultas por WhatsApp. Elegí un contacto para coordinar tu compra.{location.state?.pedidoSinEnlace && <> Si ya tenés un pedido, usá el enlace de seguimiento que recibiste.</>}</div>}
       <div className="sf-detail-panel">
         <div className="mb-5">
           <Link to={back.path} state={{ catalogRestore: back }} className="text-sm font-semibold" style={{ color: accentColor }}>

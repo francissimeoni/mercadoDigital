@@ -16,6 +16,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import ar.com.mercadodigital.backend.service.StorefrontTokenPolicy;
 
 @Component
 @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
@@ -25,6 +26,7 @@ public class JwtFilter extends OncePerRequestFilter {
     private static final String PREFIX_BEARER = "Bearer ";
 
     private final JwtService jwtService;
+    private final StorefrontTokenPolicy storefrontTokenPolicy;
 
     @Override
     protected void doFilterInternal(
@@ -40,6 +42,9 @@ public class JwtFilter extends OncePerRequestFilter {
         String token = header.substring(PREFIX_BEARER.length());
         try {
             JwtService.ClaimsJwt claims = jwtService.validarYParsear(token);
+            if (claims.roles().contains("ASESOR_VENTA") && !storefrontTokenPolicy.asesorVigente(claims)) {
+                throw new IllegalArgumentException("Sesión no disponible");
+            }
             List<SimpleGrantedAuthority> authorities = claims.roles().stream()
                     .map(SimpleGrantedAuthority::new)
                     .toList();

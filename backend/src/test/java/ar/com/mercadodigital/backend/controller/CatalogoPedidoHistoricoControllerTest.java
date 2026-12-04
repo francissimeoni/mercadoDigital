@@ -29,6 +29,9 @@ import ar.com.mercadodigital.backend.service.*;
 @Import({SecurityConfig.class, JwtFilter.class, JwtService.class, PublicPedidoTrackingService.class,
     PublicPedidoPagoPspService.class, CatalogoModoService.class})
 class CatalogoPedidoHistoricoControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private ar.com.mercadodigital.backend.service.StorefrontTokenPolicy tokenPolicy;
+
     @Autowired MockMvc mvc;
     @Autowired CatalogoModoService modo;
     @MockBean PedidoRepository pedidos;

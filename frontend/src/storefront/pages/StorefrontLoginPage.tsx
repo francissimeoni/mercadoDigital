@@ -6,6 +6,8 @@ import { useState, type FormEvent } from "react"
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { useTenant } from "../../tenant/useTenant"
 import { useStorefrontAuth } from "../auth/useStorefrontAuth"
+import StorefrontTeamLoginPage from "./StorefrontTeamLoginPage"
+import CatalogoCustomerGate from "../components/CatalogoCustomerGate"
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
 
@@ -19,6 +21,17 @@ function errorMessage(error: unknown) {
 }
 
 export default function StorefrontLoginPage() {
+  const tenant = useTenant()
+  const [params] = useSearchParams()
+  if (tenant.status === "idle" || tenant.isLoading) return <p role="status">Cargando…</p>
+  if (tenant.storefront?.modoCatalogo) {
+    if (params.get("modo") === "registro") return <CatalogoCustomerGate><></></CatalogoCustomerGate>
+    return <StorefrontTeamLoginPage />
+  }
+  return <LegacyStorefrontLoginPage />
+}
+
+function LegacyStorefrontLoginPage() {
   const tenant = useTenant()
   const { session, login, register, logout } = useStorefrontAuth()
   const navigate = useNavigate()

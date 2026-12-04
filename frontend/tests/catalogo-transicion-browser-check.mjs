@@ -80,13 +80,11 @@ try {
   await navigate('/producto/p1/checkout?escenario=proveedor');await until('document.body.textContent.includes("Esta tienda no recibe pagos por la plataforma")');assert.equal(await evaluate('Boolean(document.querySelector("input[type=email]"))'),false);result.casos.proveedorSinPasarela=true;
   const session={token:'sesion-sintetica-local',email:'cliente@test.invalid',nombre:'Cliente de prueba',issuedAt:'2026-11-24',revendedorId:null,clienteId:'c1',asesorId:null,roles:['CLIENTE']};
   await evaluate('localStorage.setItem("md:storefront-session",'+JSON.stringify(JSON.stringify(session))+')');
-  await navigate('/mi-cuenta');await until('document.body.textContent.includes("Pedidos anteriores") && document.body.textContent.includes("Ver seguimiento")');
-  result.medidas.cuentaMobile=await evaluate('({ancho:innerWidth,documento:document.documentElement.scrollWidth})');assert.ok(result.medidas.cuentaMobile.documento<=390);
-  await capture('cuenta-historica-mobile');await evaluate('[...document.querySelectorAll("a")].find(a=>a.getAttribute("href")==="/pedido/tracking-anterior").click()');await until('location.pathname==="/pedido/tracking-anterior"');
-  await evaluate('history.back()');await until('location.pathname==="/mi-cuenta" && document.body.textContent.includes("Ver seguimiento")');
-  await evaluate('history.forward()');await until('location.pathname==="/pedido/tracking-anterior"');
-  await cdp('Page.reload');await until('document.body.textContent.includes("ya no procesa pagos")');result.casos.cuentaAtrasAdelanteYRecarga=true;
-  state.emptyOrders=true;await navigate('/mi-cuenta');await until('document.body.textContent.includes("no se registran automáticamente")');await capture('cuenta-sin-pedidos-mobile');state.emptyOrders=false;
+  await navigate('/mi-cuenta');await until('location.pathname==="/catalogo"');
+  assert.equal(await evaluate('localStorage.getItem("md:storefront-session")'),null);
+  result.casos.cuentaClienteRetirada=true;
+  await navigate('/pedido/tracking-anterior');await until('document.body.textContent.includes("ya no procesa pagos")');
+  await capture('seguimiento-historico-mobile');result.casos.seguimientoAnteriorConservado=true;
   const owner={...session,roles:['REVENDEDOR','ADMIN_MD'],revendedorId:'r1',clienteId:null,nombre:'Responsable de prueba'};
   await evaluate('localStorage.setItem("md:storefront-session",'+JSON.stringify(JSON.stringify(owner))+')');
   await navigate('/mi-tienda');await until('document.body.textContent.includes("Agregar producto")');

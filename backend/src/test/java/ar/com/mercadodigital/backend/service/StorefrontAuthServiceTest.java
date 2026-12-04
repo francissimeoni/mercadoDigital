@@ -285,6 +285,44 @@ class StorefrontAuthServiceTest {
         verifyNoInteractions(authService);
     }
 
+    @Test
+    void catalogoNoRegistraNiAutenticaClientesGoogle() {
+        var sf = StorefrontResponse.builder().revendedorId(UUID.randomUUID()).modoCatalogo(true).build();
+        when(storefrontService.resolverPorHost("www.infonel.com.ar")).thenReturn(sf);
+        assertThrows(ResponseStatusException.class, () -> storefrontAuthService.registrarCliente(registroRequest()));
+        assertThrows(ResponseStatusException.class, () -> storefrontAuthService.autenticarClienteGoogle("www.infonel.com.ar", "nuevo@test.com", "Nuevo"));
+        verifyNoInteractions(usuarioRepository, clienteRevendedorRepository, jwtService, rolRepository);
+    }
+
+    @Test
+    void catalogoRechazaLoginDeClientePeroConservaRolesOperativos() {
+        var id = UUID.randomUUID();
+        var sf = StorefrontResponse.builder().revendedorId(id).modoCatalogo(true).build();
+        var user = usuario(UUID.randomUUID(), "cliente@test.com", "Cliente");
+        when(storefrontService.resolverPorHost("shop.test")).thenReturn(sf);
+        when(authService.autenticarUsuario(user.getEmail(), "clave")).thenReturn(user);
+        when(authService.resolverRoles(user)).thenReturn(List.of("CLIENTE"));
+        var request = loginRequest("shop.test", user.getEmail(), "clave");
+        assertThrows(ResponseStatusException.class, () -> storefrontAuthService.login(request));
+        verifyNoInteractions(jwtService, clienteRevendedorRepository);
+        when(authService.resolverRoles(user)).thenReturn(List.of("CLIENTE", "REVENDEDOR"));
+        when(authService.resolveRevendedorId(user.getId())).thenReturn(id.toString());
+        assertEquals(id.toString(), storefrontAuthService.login(request).getRevendedorId());
+    }
+
+    @Test
+    void catalogoNoRenuevaTokenAnteriorDeCliente() {
+        var sf = StorefrontResponse.builder().revendedorId(UUID.randomUUID()).modoCatalogo(true).build();
+        var user = usuario(UUID.randomUUID(), "cliente@test.com", "Cliente");
+        when(storefrontService.resolverPorHost("shop.test")).thenReturn(sf);
+        when(jwtService.validarRefreshToken("anterior")).thenReturn(new JwtService.ClaimsJwt(user.getId(), user.getEmail(), List.of("CLIENTE")));
+        when(usuarioRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        var request = new StorefrontRefreshRequest(); request.setRefreshToken("anterior"); request.setStorefrontHost("shop.test");
+        assertThrows(ResponseStatusException.class, () -> storefrontAuthService.refresh(request));
+        verify(jwtService, org.mockito.Mockito.never()).generarToken(any(), any(), any());
+        verifyNoInteractions(clienteRevendedorRepository, authService);
+    }
+
     private static StorefrontLoginRequest loginRequest(String host, String email, String password) {
         StorefrontLoginRequest request = new StorefrontLoginRequest();
         request.setStorefrontHost(host);

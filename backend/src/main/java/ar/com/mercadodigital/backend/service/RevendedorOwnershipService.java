@@ -31,6 +31,7 @@ public class RevendedorOwnershipService {
         }
 
         UUID usuarioId = usuarioRepository.findByEmailIgnoreCase(authentication.getName())
+                .filter(usuario -> usuario.isActivo())
                 .map(usuario -> usuario.getId())
                 .orElseThrow(() -> new AccessDeniedException("Usuario autenticado no encontrado"));
 

@@ -27,7 +27,7 @@ before(async () => {
   console.error = (...args) => warnings.push(args.map(String).join(' '))
   const target = path.resolve('node_modules/.cache/catalogo-transicion-tests/fixture.mjs')
   await fs.mkdir(path.dirname(target), { recursive: true })
-  await build({ stdin: { contents: `export {default as OperationGate} from './src/storefront/components/CatalogoOperacionGate'; export {default as Gate} from './src/storefront/components/CatalogoCompraGate'; export {default as Tracking} from './src/storefront/pages/StorefrontPedidoTrackingPage'; export {default as Return} from './src/storefront/pages/StorefrontPagoRetornoPage'; export {default as Historical} from './src/storefront/components/StorefrontHistoricalPayment'; export {default as Account} from './src/storefront/pages/StorefrontCustomerAccountPage'; export {default as Owner} from './src/storefront/pages/StorefrontOwnerPage'; export * from './src/storefront/utils/storefrontCheckoutState'; export {normalizeCommercialPhone,contactStatus} from './src/storefront/dashboard/whatsapp'; export {default as AdminConfig} from './src/pages/admin/AdminConfiguracionPage'; export {default as CheckoutResult} from './src/storefront/components/StorefrontCheckoutResult';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: target, bundle: true, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.jpeg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [{ name: 'transporte-aislado', setup(b) {
+  await build({ stdin: { contents: `export {default as CustomerGate} from './src/storefront/components/CatalogoCustomerGate'; export {default as OperationGate} from './src/storefront/components/CatalogoOperacionGate'; export {default as Gate} from './src/storefront/components/CatalogoCompraGate'; export {default as Tracking} from './src/storefront/pages/StorefrontPedidoTrackingPage'; export {default as Return} from './src/storefront/pages/StorefrontPagoRetornoPage'; export {default as Historical} from './src/storefront/components/StorefrontHistoricalPayment'; export {default as Account} from './src/storefront/pages/StorefrontCustomerAccountPage'; export {default as Owner} from './src/storefront/pages/StorefrontOwnerPage'; export * from './src/storefront/utils/storefrontCheckoutState'; export {normalizeCommercialPhone,contactStatus} from './src/storefront/dashboard/whatsapp'; export {default as AdminConfig} from './src/pages/admin/AdminConfiguracionPage'; export {default as CheckoutResult} from './src/storefront/components/StorefrontCheckoutResult';`, resolveDir: process.cwd(), loader: 'ts' }, outfile: target, bundle: true, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', loader: { '.jpeg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [{ name: 'transporte-aislado', setup(b) {
     b.onResolve({ filter: /(?:axiosClient|storefrontOwnerClient)$/ }, () => ({ path: 'transport', namespace: 'test' }))
     b.onResolve({ filter: /useTenant$/ }, () => ({ path: 'tenant', namespace: 'test' }))
     b.onResolve({ filter: /(?:useStorefrontAuth|useAuth)$/ }, () => ({ path: 'auth', namespace: 'test' }))
@@ -59,7 +59,8 @@ async function mount(Component, { url = '/producto/p1/checkout', tenant = baseTe
     React.createElement(Route, { path: '/producto/:productoCanonicoId/resumen-compra', element: React.createElement(Component, props) }),
     React.createElement(Route, { path: '/producto/:productoCanonicoId', element: React.createElement(DetailDestination) }),
     React.createElement(Route, { path: '/pedido/:trackingToken', element: React.createElement(fixture.Tracking) }),
-    React.createElement(Route, { path: '/mi-cuenta', element: React.createElement(fixture.Account) }),
+    React.createElement(Route, { path: '/mi-cuenta', element: React.createElement(fixture.CustomerGate, null, React.createElement(fixture.Account)) }),
+    React.createElement(Route, { path: '/catalogo', element: React.createElement('p', null, 'Catálogo público') }),
     React.createElement(Route, { path: '/mi-tienda', element: React.createElement(fixture.Owner) }),
     React.createElement(Route, { path: '/pago/retorno', element: React.createElement(fixture.Return) }),
     React.createElement(Route, { path: '*', element: React.createElement(Component, props) })
@@ -201,13 +202,13 @@ test('pedido cancelado o pago confirmado no ofrece reanudación', async () => {
   await mount(fixture.Historical, { url: '/test', props: { order: { ...order, estadoPedido: 'CANCELADO' }, trackingToken: order.trackingToken, host: 'tienda.test.invalid' } })
   assert.equal(document.querySelector('button,a'), null); assert.equal(calls.length, 0)
 })
-test('cuenta de catálogo conserva historial sin prometer registrar ventas de WhatsApp', async () => {
-  handler = async (method, url) => url.endsWith('/pedidos') ? [] : { nombre: 'Cliente', email: 'cliente@test.invalid' }
+test('cuenta de catálogo redirige al catálogo sin consultar datos privados', async () => {
+  handler = async () => { throw Error('No debe consultar la cuenta de cliente') }
   await mount(fixture.Account, { url: '/mi-cuenta', session: customer })
-  await until(() => document.body.textContent.includes('no se registran automáticamente'))
-  assert.match(document.body.textContent, /Pedidos anteriores/); assert.doesNotMatch(document.body.textContent, /aparecerá automáticamente/)
-  assert.equal(document.querySelector('[href="/catalogo"]').textContent, 'Ver catálogo')
+  await until(() => document.body.textContent.includes('Catálogo público'))
+  assert.equal(calls.length, 0)
 })
+
 test('cuenta anterior conserva sus textos y acceso al catálogo', async () => {
   handler = async (method, url) => url.endsWith('/pedidos') ? [] : { nombre: 'Cliente', email: 'cliente@test.invalid' }
   await mount(fixture.Account, { url: '/mi-cuenta', session: customer, tenant: baseTenant(false) })
@@ -275,7 +276,7 @@ test('cuenta espera la tienda antes de consultar perfil y pedidos históricos', 
   handler = async () => { throw Error('No debe consultar todavía') }
   await mount(fixture.Account, { url: '/mi-cuenta', tenant: { ...baseTenant(), status: 'loading', isLoading: true, storefront: null, revendedorId: null }, session: customer })
   await act(async () => { await tick() })
-  assert.match(document.body.textContent, /Cargando cuenta/); assert.equal(calls.length, 0)
+  assert.match(document.body.textContent, /Cargando/); assert.equal(calls.length, 0)
 })
 
 test('administracion no ofrece ni consulta Mercado Pago incluso con callback viejo', async () => {
@@ -308,7 +309,7 @@ test('métricas no carga productos ni categorías ni presenta consultas retirada
   handler = async () => ({visitantesUnicos:2,visitas:3,vistasProductos:5,consultas:7,clicksWhatsapp:1,rubrosMasVistos:[],productosMasVistos:[]})
   await mount(fixture.Owner, {url:'/mi-tienda?tab=metricas',session:{revendedorId:'r1',roles:['REVENDEDOR'],nombre:'Responsable'}})
   await until(() => document.body.textContent.includes('Visitantes únicos'))
-  assert.ok(calls.every(c => c[1].endsWith('/metricas')))
+  assert.ok(calls.every(c => c[1].endsWith('/metricas') || c[1] === '/equipo/storefront/sesion'))
   assert.doesNotMatch(document.body.textContent,/Consultas enviadas/)
 })
 

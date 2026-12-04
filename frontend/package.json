@@ -15,7 +15,9 @@
     "preview:catalogo-publico": "node tests/catalogo-publico-preview.mjs",
     "preview": "vite preview",
     "test:dashboard-browser": "node tests/dashboard-browser-check.mjs",
-    "test:dashboard-mejoras": "node --test tests/dashboard-mejoras.test.mjs"
+    "test:dashboard-mejoras": "node --test tests/dashboard-mejoras.test.mjs",
+    "test:equipo": "node --test tests/equipo.test.mjs",
+    "test:equipo-browser": "node tests/equipo-browser-check.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.21",

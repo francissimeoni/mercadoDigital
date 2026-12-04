@@ -21,6 +21,9 @@ import ar.com.mercadodigital.backend.service.CatalogoAdminService;
         "app.security.enabled=true", "app.security.jwt-secret=catalogo-local-test-only"})
 @Import({SecurityConfig.class, JwtFilter.class, JwtService.class})
 class CatalogoAdminControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private ar.com.mercadodigital.backend.service.StorefrontTokenPolicy tokenPolicy;
+
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @MockBean CatalogoAdminService service;

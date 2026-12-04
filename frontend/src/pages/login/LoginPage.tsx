@@ -1,5 +1,5 @@
 ﻿import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Navigate, useLocation, useNavigate } from "react-router-dom"
 import { getDefaultPathForRoles } from "../../auth/accessControl"
 import { useAuth } from "../../auth/useAuth"
 import FeedbackAlert from "../../components/ui/FeedbackAlert"
@@ -8,6 +8,12 @@ import { isStorefrontBrowserHost } from "../../tenant/storefrontHost"
 import { useTenant } from "../../tenant/useTenant"
 
 export default function LoginPage() {
+  const tenant = useTenant(), location = useLocation()
+  if (tenant.storefront?.modoCatalogo && location.pathname === "/login") return <Navigate replace to="/ingresar" />
+  return <OperationalLoginPage />
+}
+
+function OperationalLoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)

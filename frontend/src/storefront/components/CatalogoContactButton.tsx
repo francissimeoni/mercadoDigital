@@ -6,6 +6,7 @@ import { formatPrecioArs } from "../utils/catalogoPublico"
 import { trackStorefrontEvent } from "../api/storefrontMetricsApi"
 import { WhatsAppIcon } from "./StorefrontWhatsAppFab"
 import ContactAvatar from "./ContactAvatar"
+import { useLocation } from "react-router-dom"
 
 type Props = { productoId: string; host: string; precioMostrado: string; compacto?: boolean }
 const action = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-[#20bd5a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50"
@@ -22,6 +23,8 @@ export default function CatalogoContactButton(props: Props) {
 }
 
 function ContactDialog({ productoId, host, precioMostrado, close }: Props & { close: () => void }) {
+  const location = useLocation()
+  const requestedAdvisor = new URLSearchParams(location.search).get("asesorId")
   const dialog = useRef<HTMLDialogElement>(null)
   const controller = useRef<AbortController | null>(null)
   const opening = useRef(false)
@@ -48,8 +51,9 @@ function ContactDialog({ productoId, host, precioMostrado, close }: Props & { cl
     getCatalogoContacto(host, productoId, abort.signal).then(result => {
       if (abort.signal.aborted) return
       setData(result)
-      // Con varios contactos no hay selección implícita.
-      setSelected(result.contactos.length === 1 ? result.contactos[0].id : null)
+      const suggested = requestedAdvisor ? result.contactos.find(c => c.id === requestedAdvisor) ?? result.contactos.find(c => c.responsable) : null
+      if (suggested) result.contactos = [suggested, ...result.contactos.filter(c => c.id !== suggested.id)]
+      setSelected(suggested?.id ?? (result.contactos.length === 1 ? result.contactos[0].id : null))
       if (result.precioPublicoArs !== precioMostrado) setNotice("El precio se actualizó. Revisá el importe antes de continuar.")
       refreshPublicPrices()
     }).catch(() => {

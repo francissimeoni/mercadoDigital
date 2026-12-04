@@ -59,6 +59,9 @@ public class StorefrontClienteCuentaService {
 
     private ClienteRevendedor resolverRelacionActiva(String storefrontHost, String emailAutenticado) {
         StorefrontResponse storefront = this.storefrontService.resolverPorHost(storefrontHost);
+        if (storefront.isModoCatalogo()) {
+            throw new org.springframework.security.access.AccessDeniedException("Acceso no disponible");
+        }
         if (storefront.getRevendedorId() == null) {
             throw new ResourceNotFoundException("Cuenta de cliente no disponible para esta tienda");
         }

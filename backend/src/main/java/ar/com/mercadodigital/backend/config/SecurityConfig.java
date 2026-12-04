@@ -32,6 +32,7 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/login", "/public/**").permitAll()
+                        .requestMatchers("/equipo/storefront/**").hasAnyAuthority("REVENDEDOR", "ASESOR_VENTA", "ADMIN_MD")
                         .requestMatchers(HttpMethod.POST, "/webhooks/psp/mercadopago").permitAll()
                         .requestMatchers("/webhooks/psp", "/webhooks/psp/**").denyAll()
                         .requestMatchers("/catalogo", "/catalogo/**", "/pedido/**", "/revendedores/**")

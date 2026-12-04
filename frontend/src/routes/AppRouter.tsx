@@ -1,4 +1,6 @@
 import CatalogoCompraGate from "../storefront/components/CatalogoCompraGate"
+import CatalogoCustomerGate from "../storefront/components/CatalogoCustomerGate"
+import StorefrontAdvisorPage from "../storefront/pages/StorefrontAdvisorPage"
 import CatalogoOperacionGate from "../storefront/components/CatalogoOperacionGate"
 import { BrowserRouter, Route, Routes } from "react-router-dom"
 import MainLayout from "../components/layout/MainLayout"
@@ -58,8 +60,8 @@ export default function AppRouter() {
         <Route path="/catalogo" element={<CatalogoRouteGate />} />
         <Route element={<PublicStoreLayout />}>
           <Route path="/ingresar" element={<StorefrontLoginPage />} />
-          <Route path="/ingresar/google" element={<StorefrontGoogleCallbackPage />} />
-          <Route path="/mi-cuenta" element={<StorefrontCustomerAccountPage />} />
+          <Route path="/ingresar/google" element={<CatalogoCustomerGate><StorefrontGoogleCallbackPage /></CatalogoCustomerGate>} />
+          <Route path="/mi-cuenta" element={<CatalogoCustomerGate><StorefrontCustomerAccountPage /></CatalogoCustomerGate>} />
           <Route path="/producto/:productoCanonicoId" element={<StorefrontProductDetailPage />} />
           <Route path="/producto/:productoCanonicoId/resumen-compra" element={<CatalogoCompraGate><StorefrontCompraResumenPage /></CatalogoCompraGate>} />
           <Route path="/producto/:productoCanonicoId/checkout" element={<CatalogoCompraGate><StorefrontCheckoutPage /></CatalogoCompraGate>} />
@@ -68,6 +70,7 @@ export default function AppRouter() {
           <Route path="/transferencia/:token" element={<StorefrontTransferReceiptPage />} />
         </Route>
         <Route path="/mi-tienda" element={<StorefrontOwnerPage />} />
+        <Route path="/mi-panel" element={<StorefrontAdvisorPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/portal/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>

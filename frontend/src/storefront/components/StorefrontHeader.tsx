@@ -6,7 +6,7 @@ import { useStorefrontAuth } from "../auth/useStorefrontAuth"
 import StorefrontSearch from "./StorefrontSearch"
 import { catalogLink } from "../utils/catalogNavigation"
 type Props = { branding: TenantBranding | null; isLoading?: boolean; isReady?: boolean; modoCatalogo?: boolean }
-export default function StorefrontHeader({ branding, isReady = false }: Props) {
+export default function StorefrontHeader({ branding, isReady = false, modoCatalogo = false }: Props) {
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLButtonElement>(null), location = useLocation()
   const { session } = useStorefrontAuth()
@@ -23,7 +23,7 @@ export default function StorefrontHeader({ branding, isReady = false }: Props) {
   const links = <>
     <Link to={catalogLink(location.search)} aria-current={isCatalog ? "page" : undefined} onClick={() => setOpen(false)}>Catálogo</Link>
     <Link to={`/quienes-somos${location.search}`} aria-current={location.pathname === "/quienes-somos" ? "page" : undefined} onClick={() => setOpen(false)}>Quiénes somos</Link>
-    <Link className="sf-account" to={accountPath} onClick={() => setOpen(false)}>{accountLabel}</Link>
+    {isReady && !modoCatalogo && <Link className="sf-account" to={accountPath} onClick={() => setOpen(false)}>{accountLabel}</Link>}
   </>
   return <header className="sf-header"><div className="sf-header-inner">
     <Link className="sf-brand" to={catalogLink(location.search)} aria-label={`${name}, catálogo`}>

@@ -37,6 +37,7 @@ class StorefrontGoogleOAuthRecoveryTest {
 
     @BeforeEach
     void setup() {
+        when(storefront.resolverPorHost(anyString())).thenReturn(ar.com.mercadodigital.backend.dto.response.StorefrontResponse.builder().build());
         var properties = new StorefrontGoogleOAuthProperties();
         properties.setClientId("test-client");
         properties.setClientSecret("test-secret");
@@ -96,6 +97,17 @@ class StorefrontGoogleOAuthRecoveryTest {
         assertThrows(BadRequestException.class, () -> service.canjear(request("tienda.test")));
         verify(auth, times(1)).autenticarClienteGoogle(anyString(), anyString(), anyString());
         verify(intents, times(1)).save(intent);
+    }
+
+    @Test
+    void catalogoRechazaInicioCallbackYCanjeAntesDeContactarGoogle() {
+        when(storefront.resolverPorHost("tienda.test")).thenReturn(ar.com.mercadodigital.backend.dto.response.StorefrontResponse.builder().modoCatalogo(true).build());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.crearAuthorizationUrl("tienda.test", "/mi-cuenta"));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.canjear(request("tienda.test")));
+        var intent = validIntent();
+        when(intents.findByStateHash(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(intent));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> service.procesarCallback("codigo", "estado"));
+        verifyNoInteractions(auth, users);
     }
 
     private StorefrontGoogleOAuthIntento validIntent() {

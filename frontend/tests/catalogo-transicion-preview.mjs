@@ -8,7 +8,7 @@ export async function startTransitionPreview({ branding: brandingOverride = {} }
   const base = path.resolve(import.meta.dirname, '..')
   const assets = await fs.readdir(path.join(base, 'dist/assets'))
   const css = await fs.readFile(path.join(base, 'dist/assets', assets.find(n => n.endsWith('.css'))))
-  const state = { resolveError: false, trackingError: false, emptyOrders: false, paymentError: false, privateMode: true }
+  const state = { resolveError: false, trackingError: false, emptyOrders: false, paymentError: false, privateMode: true, teamActive: true }
   const requests = []
   const source = `
     import React from 'react'; import {createRoot} from 'react-dom/client';
@@ -27,6 +27,8 @@ export async function startTransitionPreview({ branding: brandingOverride = {} }
     import Account from './src/storefront/pages/StorefrontCustomerAccountPage';
     import Owner from './src/storefront/pages/StorefrontOwnerPage';
     import Login from './src/storefront/pages/StorefrontLoginPage';
+    import Advisor from './src/storefront/pages/StorefrontAdvisorPage';
+    import CustomerGate from './src/storefront/components/CatalogoCustomerGate';
     import OperationGate from './src/storefront/components/CatalogoOperacionGate';
     const scenario=new URLSearchParams(location.search).get('escenario');
     const provider=scenario==='proveedor'; const mode=!['anterior','proveedor','desactualizado'].includes(scenario);
@@ -39,7 +41,9 @@ export async function startTransitionPreview({ branding: brandingOverride = {} }
     const protectedPurchase=(page)=><Gate>{page}</Gate>;
     createRoot(document.getElementById('app')).render(<QueryClientProvider client={client}><TenantContext.Provider value={tenant}><StorefrontAuthProvider><BrowserRouter><Routes><Route element={<Layout/>}><Route path="/" element={<Catalog/>}/><Route path="/catalogo" element={<Catalog/>}/><Route path="/producto/:productoCanonicoId" element={<Detail/>}/><Route path="/producto/:productoCanonicoId/checkout" element={protectedPurchase(<Checkout/>)}/><Route path="/producto/:productoCanonicoId/resumen-compra" element={protectedPurchase(<Summary/>)}/><Route path="/pedido/:trackingToken" element={<Tracking/>}/><Route path="/pago/retorno" element={<Return/>}/><Route path="/mi-cuenta" element={<Account/>}/><Route path="/ingresar" element={<Login/>}/><Route path="/transferencia/:token" element={<p>Ruta conservada de comprobantes; carga excluida de esta simulación.</p>}/></Route><Route path="/mi-tienda" element={<Owner/>}/><Route path="/pricing" element={<OperationGate><p>Formulario anterior habilitado</p></OperationGate>}/></Routes></BrowserRouter></StorefrontAuthProvider></TenantContext.Provider></QueryClientProvider>);
   `
-  const result = await build({ stdin: { contents: source, resolveDir: base, loader: 'jsx' }, bundle: true, write: false, format: 'esm', jsx: 'automatic', loader: { '.jpeg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE_URL: '/api', DEV: false }) }, plugins: [{ name: 'sin-whatsapp-real', setup(b) {
+  const routed = source.replace('<Route path="/mi-cuenta" element={<Account/>}/>', '<Route path="/mi-cuenta" element={<CustomerGate><Account/></CustomerGate>}/><Route path="/ingresar/google" element={<CustomerGate><p>Callback anterior</p></CustomerGate>}/>')
+    .replace('<Route path="/mi-tienda" element={<Owner/>}/>', '<Route path="/mi-tienda" element={<Owner/>}/><Route path="/mi-panel" element={<Advisor/>}/>');
+  const result = await build({ stdin: { contents: routed, resolveDir: base, loader: 'jsx' }, bundle: true, write: false, format: 'esm', jsx: 'automatic', loader: { '.jpeg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' }, define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE_URL: '/api', DEV: false }) }, plugins: [{ name: 'sin-whatsapp-real', setup(b) {
     b.onResolve({ filter: /\/auth\/useAuth$/ }, () => ({ path: 'auth-privado-sintetico', namespace: 'preview' }));
     b.onLoad({ filter: /.*/, namespace: 'preview' }, () => ({ contents: 'export const useAuth=()=>({session:JSON.parse(localStorage.getItem("md:storefront-session")||"null")});' }));
     b.onLoad({ filter: /catalogoWhatsApp\.ts$/ }, async ({ path }) => ({ contents: (await fs.readFile(path, 'utf8')).replace('window.location.assign(url)', 'window.__catalogoNavigations.push(url)'), loader: 'ts' }))
@@ -68,6 +72,7 @@ export async function startTransitionPreview({ branding: brandingOverride = {} }
       return json({ tipoStorefront: provider ? 'PROVEEDOR' : 'REVENDEDOR', revendedorId: provider ? null : 'r1', proveedorId: provider ? 'prov1' : null, modoCatalogo: mode, publicada: true, dominio: host })
     }
     if (url.pathname === '/api/public/storefront/auth/google/configuracion') return json({ habilitado: false })
+    if (url.pathname === '/api/equipo/storefront/sesion') return json({ revendedorId: 'r1', asesorId: null, nombre: 'Responsable', storefrontHost: 'tienda.test.invalid' })
     if (url.pathname === '/api/public/storefront/metricas/eventos') return json({})
     if (url.pathname === '/api/cliente/storefront/pedidos') return json(state.emptyOrders ? [] : [order])
     if (url.pathname === '/api/cliente/storefront/perfil') return json(profile)

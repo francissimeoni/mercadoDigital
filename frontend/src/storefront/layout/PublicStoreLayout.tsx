@@ -9,10 +9,16 @@ import StorefrontErrorState from "../components/StorefrontErrorState"
 import StorefrontUnavailableState from "../components/StorefrontUnavailableState"
 import { useTenant } from "../../tenant/useTenant"
 import { trackStorefrontVisit } from "../api/storefrontMetricsApi"
+import { useStorefrontAuth } from "../auth/useStorefrontAuth"
+import { teamHome } from "../auth/teamAccess"
 
 export default function PublicStoreLayout({ children }: { children?: ReactNode }) {
   const tenant = useTenant()
   const location = useLocation()
+  const { session, logout } = useStorefrontAuth()
+  useEffect(() => {
+    if (tenant.storefront?.modoCatalogo && session && !teamHome(session)) logout()
+  }, [tenant.storefront?.modoCatalogo, session, logout])
   const productCatalog = Boolean(tenant.storefront?.modoCatalogo && location.pathname.startsWith("/producto/"))
   const isStorefrontReady = tenant.status === "resolved" || Boolean(tenant.storefront)
 

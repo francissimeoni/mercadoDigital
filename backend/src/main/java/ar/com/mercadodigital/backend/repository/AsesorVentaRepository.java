@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import ar.com.mercadodigital.backend.entity.AsesorVenta;
 
 public interface AsesorVentaRepository extends JpaRepository<AsesorVenta, UUID> {
+    boolean existsByUsuario_IdAndActivoTrue(UUID usuarioId);
     List<AsesorVenta> findByRevendedor_IdOrderByNombreAsc(UUID revendedorId);
 
     Optional<AsesorVenta> findByIdAndRevendedor_Id(UUID asesorId, UUID revendedorId);

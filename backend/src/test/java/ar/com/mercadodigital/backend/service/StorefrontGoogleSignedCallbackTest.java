@@ -58,7 +58,9 @@ class StorefrontGoogleSignedCallbackTest {
         var properties = new StorefrontGoogleOAuthProperties();
         properties.setClientId("local-client"); properties.setClientSecret("local-secret");
         properties.setRedirectUri(base + "/callback"); properties.setTokenUrl(base + "/token"); properties.setJwkSetUri(base + "/jwks");
-        service = new StorefrontGoogleOAuthService(properties, mock(StorefrontService.class), auth, intents, users, RestClient.builder());
+        var storefronts = mock(StorefrontService.class);
+        when(storefronts.resolverPorHost("shop.test")).thenReturn(ar.com.mercadodigital.backend.dto.response.StorefrontResponse.builder().build());
+        service = new StorefrontGoogleOAuthService(properties, storefronts, auth, intents, users, RestClient.builder());
         intent = new StorefrontGoogleOAuthIntento();
         intent.setNonce("expected-nonce"); intent.setCodeVerifier("local-verifier"); intent.setStorefrontHost("shop.test");
         intent.setReturnPath("/mi-cuenta"); intent.setExpiresAt(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5));

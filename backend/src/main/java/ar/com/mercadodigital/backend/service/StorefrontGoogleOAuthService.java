@@ -76,7 +76,7 @@ public class StorefrontGoogleOAuthService {
     @Transactional
     public String crearAuthorizationUrl(String storefrontHost, String returnPath) {
         this.validarConfiguracion();
-        this.storefrontService.resolverPorHost(storefrontHost);
+        validarTienda(storefrontHost);
         String host = StorefrontService.normalizarHost(storefrontHost);
         String state = this.randomToken(32);
         String nonce = this.randomToken(24);
@@ -99,6 +99,7 @@ public class StorefrontGoogleOAuthService {
             throw new BadRequestException("Google no devolvio los datos necesarios para completar el acceso");
         }
         StorefrontGoogleOAuthIntento intento = this.resolveIntentoPorState(state);
+        validarTienda(intento.getStorefrontHost());
         GoogleTokenResponse tokens = this.intercambiarCodigo(code.trim(), intento.getCodeVerifier());
         Jwt idToken = this.validarIdToken(tokens.idToken(), intento.getNonce());
         String email = idToken.getClaimAsString("email");
@@ -128,6 +129,7 @@ public class StorefrontGoogleOAuthService {
 
     @Transactional
     public StorefrontGoogleOAuthExchangeResponse canjear(StorefrontGoogleOAuthExchangeRequest request) {
+        validarTienda(request.getStorefrontHost());
         String host = StorefrontService.normalizarHost(request.getStorefrontHost());
         StorefrontGoogleOAuthIntento intento = this.intentoRepository.findByTicketHash(this.sha256(request.getTicket().trim())).orElseThrow(() -> new BadRequestException("El acceso con Google no es valido o ya vencio"));
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
@@ -207,6 +209,13 @@ public class StorefrontGoogleOAuthService {
     private void validarConfiguracion() {
         if (!this.estaHabilitado()) {
             throw new IntegracionPspException("El acceso con Google todavia no esta configurado");
+        }
+    }
+
+    private void validarTienda(String host) {
+        var storefront = storefrontService.resolverPorHost(host);
+        if (storefront == null || storefront.isModoCatalogo()) {
+            throw new org.springframework.security.access.AccessDeniedException("Acceso no disponible");
         }
     }
 
