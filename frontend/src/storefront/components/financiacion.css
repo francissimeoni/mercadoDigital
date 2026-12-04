@@ -1,0 +1,31 @@
+.sf-financing { margin-top: 12px; min-width: 0; overflow-wrap: anywhere; }
+.sf-financing-summary, .sf-financing-amount { color: #174b3d; font-size: 16px; line-height: 1.6; }
+.sf-financing-name { font-size: 13px; color: #526070; overflow-wrap: anywhere; }
+.sf-financing-link { display: inline-flex; align-items: center; min-height: 44px; text-align: left; font-size: 14px; font-weight: 500; color: #075f50; cursor: pointer; }
+.sf-financing-link:hover { text-decoration: underline; }
+.sf-financing-link:focus-visible, .sf-financing-dialog button:focus-visible { outline: 2px solid #075f50; outline-offset: 3px; }
+.sf-shipping-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; margin-top: 10px; border-radius: 6px; background: #e7f3ec; color: #17523b; font-size: 13px; font-weight: 600; }
+.sf-shipping-chip svg { width: 18px; height: 18px; }
+.sf-financing-dialog { box-sizing: border-box; width: min(540px, calc(100% - 32px)); max-width: none; max-height: 85dvh; margin: auto; overflow-y: auto; overscroll-behavior: contain; padding: 24px; border: 1px solid #dce2e7; border-radius: 16px; background: white; color: #202b36; box-shadow: 0 16px 60px #0003; }
+.sf-financing-dialog::backdrop { background: #0f172a99; }
+.sf-financing-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.sf-financing-dialog h2 { min-width: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.sf-financing-dialog header button { flex: 0 0 44px; min-height: 44px; border: 1px solid #dce2e7; border-radius: 50%; font-size: 24px; cursor: pointer; }
+.sf-financing-options { min-width: 0; }
+.sf-financing-option { padding: 14px 0; overflow-wrap: anywhere; }
+.sf-financing-option + .sf-financing-option { border-top: 1px solid #e9edf0; }
+.sf-financing-total { margin-top: 4px; font-size: 12px; color: #526070; }
+.sf-financing-conditions { margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: #354553; }
+.sf-financing-note { margin-top: 16px; font-size: 12px; line-height: 1.6; color: #526070; }
+.financing-plan-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.financing-plan-fields label { min-width: 0; font-size: 14px; }
+.financing-plan { padding: 20px 0; border-bottom: 1px solid #e9edf0; }
+.financing-plan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-top: 12px; }
+.pricing-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+.pricing-navigation button { flex: 1; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #ccd5dc; border-radius: 8px; background: white; color: #354553; font-size: 13px; cursor: pointer; }
+.pricing-navigation button[aria-pressed="true"] { background: #e4f1ed; border-color: #0f6659; color: #0f6659; font-weight: 600; }
+@media (max-width: 639px) {
+  .sf-financing-dialog { width: 100%; max-height: 88dvh; margin: auto 0 0; border-radius: 20px 20px 0 0; padding: 20px 20px max(24px, env(safe-area-inset-bottom)); }
+  .financing-plan-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .financing-plan-fields label:first-child { grid-column: 1 / -1; }
+}

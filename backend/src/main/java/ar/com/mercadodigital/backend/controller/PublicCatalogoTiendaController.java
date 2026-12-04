@@ -18,6 +18,7 @@ public class PublicCatalogoTiendaController {
     private final PublicCatalogoService catalogo;
     private final CatalogoPublicoService independiente;
     private final CatalogoModoService modo;
+    private final StorefrontFinanciacionService financiacion;
 
     @GetMapping
     public ResponseEntity<List<PublicCatalogoItemResponse>> listado(@RequestParam String host) {
@@ -39,6 +40,14 @@ public class PublicCatalogoTiendaController {
         if (sf.getProveedorId() != null || !modo.activo(sf.getRevendedorId()))
             throw new ResourceNotFoundException("Contacto de catálogo no disponible para esta tienda.");
         return sinCache(independiente.contacto(sf.getRevendedorId(), productoId, sf.getDominio()));
+    }
+
+    @GetMapping("/productos/{productoId}/financiacion")
+    public ResponseEntity<PublicFinanciacionResponse> financiacion(@RequestParam String host, @PathVariable UUID productoId) {
+        var sf = storefronts.resolverPorHost(host);
+        if (sf.getProveedorId() != null || !modo.activo(sf.getRevendedorId()))
+            throw new ResourceNotFoundException("Financiación de catálogo no disponible para esta tienda.");
+        return sinCache(financiacion.publica(sf.getRevendedorId(), productoId));
     }
 
     private <T> ResponseEntity<T> sinCache(T body) {

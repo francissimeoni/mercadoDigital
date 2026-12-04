@@ -15,6 +15,7 @@ export type StorefrontCatalogoItem = {
 }
 
 export type StorefrontProductoDetalle = {
+  precioFinalIncluyeEnvio?: boolean
   modoCatalogo?: boolean
   precioPublicoArs?: string
   condicionesEntrega?: string | null

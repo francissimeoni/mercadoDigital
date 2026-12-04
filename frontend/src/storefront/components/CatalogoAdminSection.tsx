@@ -45,29 +45,36 @@ export default function CatalogoAdminSection({ id, notify, refreshBranding, modo
   </section>
 }
 
-function ConfigEditor({ id, initial, refresh, notify, view = "all" }: { id: string; initial: api.ConfigCatalogo; view?: string; refresh: () => Promise<unknown>; notify: (text: string) => void }) {
+export function ConfigEditor({ id, initial, refresh, notify, view = "all" }: { id: string; initial: api.ConfigCatalogo; view?: string; refresh: () => Promise<unknown>; notify: (text: string) => void }) {
   const [snapshot, setSnapshot] = useState(initial)
   const original = { cotizacionUsd: cotizacionDosDecimales(snapshot.cotizacionUsd), telefonoComercial: snapshot.telefonoComercial ?? "", condicionesEntrega: snapshot.condicionesEntrega ?? "" }
   const [form, setForm] = useState(original)
   const [review, setReview] = useState<{ key: string; impact: api.ImpactoCatalogo } | null>(null)
-  const key = JSON.stringify(form)
-  const dirty = key !== JSON.stringify(original)
+  const scoped = view === "currency" || view === "delivery"
+  const key = JSON.stringify([form, scoped ? initial.version : null])
+  const dirty = JSON.stringify(form) !== JSON.stringify(original)
   useCatalogoDraft(dirty)
   // Mostrar dos decimales no debe modificar una cotización histórica al guardar otro campo.
-  const input = (): api.ConfigCatalogoInput => ({ ...form, cotizacionUsd: form.cotizacionUsd === original.cotizacionUsd ? snapshot.cotizacionUsd?.toString() ?? null : form.cotizacionUsd ? decimalInput(decimalInput(form.cotizacionUsd, 2), 6) : null, version: snapshot.version })
+  const input = (): api.ConfigCatalogoInput => ({
+    ...form,
+    cotizacionUsd: view === "delivery" ? initial.cotizacionUsd : form.cotizacionUsd === original.cotizacionUsd ? (scoped ? initial : snapshot).cotizacionUsd?.toString() ?? null : form.cotizacionUsd ? decimalInput(decimalInput(form.cotizacionUsd, 2), 6) : null,
+    condicionesEntrega: view === "currency" ? initial.condicionesEntrega ?? "" : form.condicionesEntrega,
+    telefonoComercial: scoped ? initial.telefonoComercial ?? "" : form.telefonoComercial,
+    version: scoped ? initial.version : snapshot.version,
+  })
   const preview = useMutation({ mutationFn: () => api.previewConfigCatalogo(id, input()), onSuccess: impact => setReview({ key, impact }) })
   const save = useMutation({ mutationFn: () => api.saveConfigCatalogo(id, { ...input(), impactoToken: review?.impact.token }), onError: () => setReview(null), onSuccess: async saved => { setSnapshot(saved); setForm({ cotizacionUsd: cotizacionDosDecimales(saved.cotizacionUsd), telefonoComercial: saved.telefonoComercial ?? "", condicionesEntrega: saved.condicionesEntrega ?? "" }); setReview(null); await refresh(); notify("Configuración del catálogo guardada.") } })
   const busy = preview.isPending || save.isPending
   const reviewed = review?.key === key
   const submit = (e: FormEvent) => { e.preventDefault(); if (!busy) { if (reviewed) save.mutate(); else preview.mutate() } }
   return <form onSubmit={submit} className="dashboard-panel catalogo-config-form space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-    <h2 id="catalogo-configuracion" className="font-semibold">{view === "contact" ? "Responsable de la tienda" : "Cotización y condiciones de entrega"}</h2>
+    <h2 id={view === "delivery" ? "catalogo-condiciones-entrega" : "catalogo-configuracion"} className="font-semibold">{view === "contact" ? "Responsable de la tienda" : view === "currency" ? "Cotización del dólar" : view === "delivery" ? "Condiciones y cobertura de entrega" : "Cotización y condiciones de entrega"}</h2>
     {view === "contact" && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-950">Responsable destacado · {contactStatus(true, snapshot.telefonoComercial)}</p>}
     {initial.pendientes.length > 0 && <ul className="list-disc pl-5 text-sm text-amber-800">{initial.pendientes.map(p => <li key={p}>{p}</li>)}</ul>}
     <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-      {view !== "contact" && <label className="text-sm">Pesos por 1 USD<input className={field} type="text" inputMode="decimal" aria-label="Pesos por 1 USD" value={form.cotizacionUsd} onChange={e => setForm({ ...form, cotizacionUsd: e.target.value })} onBlur={() => setForm(current => ({ ...current, cotizacionUsd: decimalCatalogo(current.cotizacionUsd, 2) ?? current.cotizacionUsd }))} /><span className="text-xs text-slate-500">Hasta 2 decimales, sin separadores de miles.</span></label>}
-      {view !== "pricing" && <label className="text-sm">WhatsApp comercial<input className={field} type="tel" placeholder="+54 9 11 1234 5678" value={form.telefonoComercial} onChange={e => setForm({ ...form, telefonoComercial: e.target.value })} /></label>}
-      {view !== "contact" && <label className="text-sm sm:col-span-2">Condiciones y cobertura de entrega<textarea className={field} maxLength={2000} rows={3} value={form.condicionesEntrega} onChange={e => setForm({ ...form, condicionesEntrega: e.target.value })} /></label>}
+      {view !== "contact" && view !== "delivery" && <label className="text-sm">Pesos por 1 USD<input className={field} type="text" inputMode="decimal" aria-label="Pesos por 1 USD" value={form.cotizacionUsd} onChange={e => setForm({ ...form, cotizacionUsd: e.target.value })} onBlur={() => setForm(current => ({ ...current, cotizacionUsd: decimalCatalogo(current.cotizacionUsd, 2) ?? current.cotizacionUsd }))} /><span className="text-xs text-slate-500">Hasta 2 decimales, sin separadores de miles.</span></label>}
+      {view !== "pricing" && !scoped && <label className="text-sm">WhatsApp comercial<input className={field} type="tel" placeholder="+54 9 11 1234 5678" value={form.telefonoComercial} onChange={e => setForm({ ...form, telefonoComercial: e.target.value })} /></label>}
+      {view !== "contact" && view !== "currency" && <label className="text-sm sm:col-span-2">Condiciones y cobertura de entrega<textarea className={field} maxLength={2000} rows={3} value={form.condicionesEntrega} onChange={e => setForm({ ...form, condicionesEntrega: e.target.value })} /></label>}
     </fieldset>
     {reviewed && review && <CatalogoImpact impact={review.impact} />}
     {(preview.isError || save.isError) && <p role="alert" className="text-sm text-red-700">{catalogoError(save.error ?? preview.error)}</p>}
@@ -75,7 +82,7 @@ function ConfigEditor({ id, initial, refresh, notify, view = "all" }: { id: stri
   </form>
 }
 
-function CategoryManager({ id, categories, products, refresh, notify }: { id: string; categories: api.CategoriaEnvioCatalogo[]; products: api.ProductoCatalogo[]; refresh: () => Promise<unknown>; notify: (text: string) => void }) {
+export function CategoryManager({ id, categories, products, refresh, notify }: { id: string; categories: api.CategoriaEnvioCatalogo[]; products: api.ProductoCatalogo[]; refresh: () => Promise<unknown>; notify: (text: string) => void }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [deleting, setDeleting] = useState(false)

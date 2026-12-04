@@ -98,7 +98,7 @@ export default function CatalogoProductEditor({ id, initial, categories, product
   const configuration = (targetId: string) => {
     const target = document.getElementById(targetId)
     if (target) target.scrollIntoView({ behavior: "smooth" })
-    else if (confirmCatalogoLeave()) window.location.assign("/mi-tienda?tab=precios")
+    else if (confirmCatalogoLeave()) window.location.assign(`/mi-tienda?tab=precios&apartado=${targetId === "catalogo-envios" ? "envios" : "cotizacion"}#${targetId}`)
   }
   return <form id="catalogo-ficha" className="product-workspace product-editor" onInvalidCapture={event => { (event.target as HTMLElement).scrollIntoView({ block: "center" }) }} onSubmit={event => {
     event.preventDefault()

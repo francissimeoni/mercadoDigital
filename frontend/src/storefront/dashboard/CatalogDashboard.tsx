@@ -11,11 +11,12 @@ import OwnerContactsSection from "./OwnerContactsSection"
 import OwnerDiffusionSection from "./OwnerDiffusionSection"
 import OwnerContentSection from "./OwnerContentSection"
 import OwnerMetricsSection from "./OwnerMetricsSection"
+import OwnerPricingSection from "./OwnerPricingSection"
 import { DashboardHeading, DashboardState } from "./ui"
 
 const sections = [
   { id: "productos", label: "Productos", description: "Fichas y publicación" },
-  { id: "precios", label: "Precios y envíos", description: "Dólar y costos de tu tienda" },
+  { id: "precios", label: "Precios y condiciones", description: "Dólar, envíos y financiación" },
   { id: "asesores", label: "Asesores y contacto", description: "Quién recibe las compras" },
   { id: "difusion", label: "Difusión", description: "Productos y listas para compartir" },
   { id: "cuenta", label: "Mi página", description: "Imagen y contenido de tu tienda" },
@@ -33,10 +34,10 @@ export default function CatalogDashboard() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const content = useQuery({ queryKey: ["owner-storefront-content", id], queryFn: () => getStorefrontContent(id), enabled: section === "cuenta", refetchOnWindowFocus: false, refetchOnReconnect: false })
   useEffect(() => { if (tenant.branding) applyStorefrontDocumentBranding(tenant.branding) }, [tenant.branding])
-  useEffect(() => { if (params.get("tab") !== section || params.has("pedido")) setParams({ tab: section }, { replace: true }) }, [params, section, setParams])
+  useEffect(() => { if (params.get("tab") !== section || params.has("pedido")) setParams(current => { const next = new URLSearchParams(current); next.set("tab", section); next.delete("pedido"); return next }, { replace: true }) }, [params, section, setParams])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const notify = (text: string) => { setMessage(text); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setMessage(""), 6000) }
-  const navigate = (value: Section) => { if (value === section || !confirmCatalogoLeave()) return; setParams({ tab: value }); setMessage(""); window.scrollTo({ top: 0 }) }
+  const navigate = (value: Section) => { if (value === section || !confirmCatalogoLeave()) return; setParams(current => { const next = new URLSearchParams(current); next.set("tab", value); return next }); setMessage(""); window.scrollTo({ top: 0 }) }
   return <div className="catalog-dashboard min-h-screen bg-slate-50 text-slate-950">
     <a href="#dashboard-main" className="sr-only focus:not-sr-only focus:block focus:p-3">Ir al contenido del panel</a>
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6"><div className="min-w-0"><p className="text-xs font-medium text-slate-500">Mi tienda</p><p className="mt-1 break-words text-base font-semibold">{tenant.branding?.nombreComercial ?? "Mi tienda"}</p></div><div className="flex flex-wrap gap-2"><Link to="/" className="dashboard-account-action">Ver catálogo</Link><button className="dashboard-account-action" onClick={() => { if (confirmCatalogoLeave()) { auth.logout(); window.location.assign("/") } }}>Cerrar sesión</button></div></div></header>
@@ -45,7 +46,7 @@ export default function CatalogDashboard() {
       <main id="dashboard-main" className="min-w-0 space-y-5">
         {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{message}</div>}
         {section === "productos" && <><CatalogoAdminSection id={id} modoCatalogo view="products" notify={notify} /></>}
-        {section === "precios" && <><DashboardHeading title="Precios y envíos" /><CatalogoAdminSection id={id} modoCatalogo view="pricing" notify={notify} /></>}
+        {section === "precios" && <><DashboardHeading title="Precios y condiciones" /><OwnerPricingSection id={id} notify={notify} /></>}
         {section === "asesores" && <OwnerContactsSection id={id} notify={notify} />}
         {section === "difusion" && <OwnerDiffusionSection id={id} host={tenant.storefront?.dominio ?? tenant.host ?? ""} storeName={tenant.branding?.nombreComercial ?? "Mi tienda"} slogan={tenant.branding?.heroSubtitulo ?? ""} notify={notify} />}
         {section === "cuenta" && (content.isPending ? <DashboardState>Cargando configuración de tu página...</DashboardState> : content.isError ? <DashboardState error retry={() => void content.refetch()}>No se pudo cargar la página.</DashboardState> : <OwnerContentSection modoCatalogo id={id} initial={content.data} name={auth.session!.nombre} email={auth.session!.email} notify={notify} refresh={async () => { await client.invalidateQueries({ queryKey: ["owner-storefront-content", id] }); await tenant.refresh() }} />)}

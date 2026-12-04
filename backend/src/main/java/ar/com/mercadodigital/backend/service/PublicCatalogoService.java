@@ -63,6 +63,8 @@ public class PublicCatalogoService {
                     .nombrePublico(producto.getNombre()).descripcion(producto.getDescripcion())
                     .mejorPrecioFinalEstimado(publicacion.precioArs())
                     .precioPublicoArs(publicacion.precioArs().toPlainString()).modoCatalogo(true)
+                    // Toda publicación de catálogo válida incluye el envío original o la categoría sumada.
+                    .precioFinalIncluyeEnvio(true)
                     .condicionesEntrega(publicacion.condicionesEntrega()).sku(producto.getSku())
                     .imagenPrincipal(resolverImagenPrincipal(producto)).imagenes(resolverImagenes(producto))
                     .origen("PROPIO_REVENDEDOR").promocion(producto.isPromocion()).novedad(producto.isNovedad()).build();

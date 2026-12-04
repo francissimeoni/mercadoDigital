@@ -25,10 +25,28 @@ class PublicCatalogoTiendaControllerTest {
     @MockBean PublicCatalogoService catalogo;
     @MockBean CatalogoPublicoService independiente;
     @MockBean CatalogoModoService modo;
+    @MockBean StorefrontFinanciacionService financiacion;
     UUID tienda = UUID.randomUUID(), producto = UUID.randomUUID();
     String host = "tienda.test.invalid";
     void preparar() {
         when(storefronts.resolverPorHost(host)).thenReturn(StorefrontResponse.builder().revendedorId(tienda).dominio(host).build());
+    }
+    @Test void financiacionResuelveHostIgnorandoTiendaInyectadaYSinPorcentajes() throws Exception {
+        preparar(); when(modo.activo(tienda)).thenReturn(true);
+        when(financiacion.publica(tienda, producto)).thenReturn(new PublicFinanciacionResponse("100.00", "Visa", producto,
+                List.of(new PublicFinanciacionResponse.Plan(producto, "Zeta", 3, "40.00", "120.00", false, false))));
+        mvc.perform(get("/public/catalogo/tienda/productos/" + producto + "/financiacion").param("host", host)
+                .param("revendedorId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.planes[0].valorCuotaArs").value("40.00"))
+                .andExpect(jsonPath("$.planes[0].recargoPorcentaje").doesNotExist());
+        verify(financiacion).publica(tienda, producto);
+    }
+    @Test void financiacionNoSeAplicaAModoAnterior() throws Exception {
+        preparar(); when(modo.activo(tienda)).thenReturn(false);
+        mvc.perform(get("/public/catalogo/tienda/productos/" + producto + "/financiacion").param("host", host))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(financiacion);
     }
     @Test void listadoAnonimoResuelveHostEIgnoraIdInyectado() throws Exception {
         preparar(); when(catalogo.getCatalogo(tienda)).thenReturn(List.of());

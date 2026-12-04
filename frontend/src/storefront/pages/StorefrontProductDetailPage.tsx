@@ -1,4 +1,5 @@
 import { MERCADO_PAGO_DISPONIBLE } from "../../config/mercadoPago"
+import StorefrontFinanciacion from "../components/StorefrontFinanciacion"
 import StorefrontImageDialog from "../components/StorefrontImageDialog"
 import { catalogReturn } from "../utils/catalogNavigation"
 import CatalogoContactButton from "../components/CatalogoContactButton"
@@ -159,10 +160,12 @@ function ProductDetail() {
             </div>
 
             <div className="sf-detail-price">
-              <p className="sf-muted">{detalle.data.modoCatalogo ? "Precio en pesos argentinos" : "Precio de contado o transferencia"}</p>
+              <p className="sf-muted">{detalle.data.modoCatalogo ? "Contado o transferencia" : "Precio de contado o transferencia"}</p>
               <p className="sf-price">
                 {precioCatalogo(detalle.data)}
               </p>
+              {detalle.data.modoCatalogo && <StorefrontFinanciacion host={tenant.host ?? ""} productoId={detalle.data.productoId} precioContadoArs={detalle.data.precioPublicoArs ?? ""} />}
+              {detalle.data.modoCatalogo && detalle.data.precioFinalIncluyeEnvio && <span className="sf-shipping-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>¡Envío incluido!</span>}
               {MERCADO_PAGO_DISPONIBLE && !detalle.data.modoCatalogo && tenant.storefront?.mercadoPagoHabilitado && <div className="mt-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3"><p>Pagá con tarjeta de crédito</p><strong>{new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(detalle.data.mejorPrecioFinalEstimado * (1 + (tenant.storefront.mercadoPagoRecargoPorcentaje ?? 0) / 100))}</strong></div>}
             </div>
 

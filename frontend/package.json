@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:catalogo": "node --test tests/catalogo-admin.test.mjs tests/catalogo-publico.test.mjs tests/catalogo-ficha.test.mjs",
+    "test:financiacion": "node --test tests/financiacion.test.mjs",
+    "test:financiacion-browser": "node tests/financiacion-browser-check.mjs",
     "test:catalogo-transicion": "node --test tests/catalogo-transicion.test.mjs",
     "test:catalogo-transicion-browser": "node tests/catalogo-transicion-browser-check.mjs",
     "preview:catalogo-publico": "node tests/catalogo-publico-preview.mjs",
